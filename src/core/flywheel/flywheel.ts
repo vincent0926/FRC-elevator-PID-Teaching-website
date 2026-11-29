@@ -220,6 +220,21 @@ export const GAME_PIECES_2026 = [
   { id: 'fuel-heavy', label: t('FUEL 最重', 'FUEL heaviest'), mass: lbToKg(0.5) },
 ]
 
+/**
+ * FTC 2026–2027 BIOBUZZ 朝上的 CELL（Competition Manual TU11 圖 9-10）：開口下緣離地 53.5 in、上緣 65.6 in，取中間；
+ * 開口寬度用從側面看的 CELL 寬 12 in（球從這個方向飛進去）。CELL 斜 30°，這裡當成水平的開口（決策 163）。
+ */
+export const CELL_2026_27 = { goalHeight: ((53.5 + 65.6) / 2) * 0.0254, goalWidth: 12 * 0.0254 }
+
+/**
+ * FTC 2026–2027 BIOBUZZ 的得分物件（手冊 9.8）：POLLEN 約 2.8 in、NECTAR 約 3.6 in 的塑膠球。
+ * 手冊沒寫重量；AndyMark 商品頁列了 0.055 lb 和 0.091 lb 但沒標哪顆，照大小推測小的是 POLLEN，未確認。
+ */
+export const GAME_PIECES_FTC_2026_27 = [
+  { id: 'pollen', label: t('POLLEN 2.8 in（重量未確認）', 'POLLEN 2.8 in (mass unconfirmed)'), mass: lbToKg(0.055) },
+  { id: 'nectar', label: t('NECTAR 3.6 in（重量未確認）', 'NECTAR 3.6 in (mass unconfirmed)'), mass: lbToKg(0.091) },
+]
+
 /** 球出去的速度 ≈ 輪緣速度的一半（單邊飛輪、另一邊是固定的導板） */
 export const EXIT_RATIO = 0.5
 /** 球和輪子接觸的時間 s */

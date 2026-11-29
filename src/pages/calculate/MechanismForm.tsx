@@ -1,5 +1,5 @@
 import { NumberField } from '../../components/NumberField'
-import { MOTOR_SPECS, type MotorId } from '../../core/motors'
+import { FRC_MOTORS } from '../../core/motors'
 import type { ElevatorMechanism, Stage } from '../../schema/parameterSet'
 import { t } from '../../core/lang'
 
@@ -27,8 +27,8 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
           <label className="f">
             {t('馬達型號', 'Motor model')}
             <span className="inp">
-              <select value={m.motor} onChange={(e) => set('motor', e.target.value as MotorId)}>
-                {Object.values(MOTOR_SPECS).map((s) => (
+              <select value={m.motor} onChange={(e) => set('motor', e.target.value as typeof m.motor)}>
+                {FRC_MOTORS.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
                   </option>

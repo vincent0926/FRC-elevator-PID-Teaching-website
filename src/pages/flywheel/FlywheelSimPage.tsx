@@ -34,7 +34,7 @@ import { PlaybackBar, usePlayback } from '../simulate/MiniShaft'
 import { FLYWHEEL_PRESETS, GAIN_ROWS, gainRange, missText, moveMissText, yawText } from './flywheelTune'
 import { FlywheelView } from './FlywheelView'
 import { MoveView } from './MoveView'
-import { BallFields, distanceHint, FROM_LABEL, GoalDistanceField, HubPreset, MechFields, TurretFields } from './FlywheelForms'
+import { BallFields, distanceHint, FROM_LABEL, GoalDistanceField, GoalPresets, MechFields, TurretFields } from './FlywheelForms'
 import { loadFlywheelStyle, SHAPES, useFlywheelMechanism, useMoveSettings, useSanitized, useRpsLimit, useShotPlan, type MoveSettings } from './flywheelStore'
 import { t } from '../../core/lang'
 import { SERIES_STYLE } from '../../components/seriesStyle'
@@ -291,7 +291,7 @@ function ShotSim({
             <NumberField label={t('目標高度', 'Target height')} value={plan.goalHeight} onChange={(v) => setP({ goalHeight: v })} min={0} max={5} step={0.05} unit="m" hint={t('0 = 地面', '0 = floor')} />
             <NumberField label={t('開口寬度', 'Opening width')} value={plan.goalWidth} onChange={(v) => setP({ goalWidth: v })} min={0.05} max={3} step={0.05} unit="m" />
           </div>
-          <HubPreset setP={setP} />
+          <GoalPresets plan={plan} setP={setP} />
           <div style={{ marginTop: 12 }}>
             <TurretFields plan={plan} setP={setP} angle={plan.angle} />
           </div>
@@ -567,25 +567,36 @@ function ShotSim({
 
       <div className="panel" style={{ marginTop: 20 }}>
         <h2>{t('程式設定', 'Code settings')}</h2>
-        <p className="small muted">
-          {t(
-            '現在滑桿上的數字，只是設定片段，不是完整的子系統：CAN ID、馬達方向（Inverted）、Follower 方向、限位和安全的測試步驟要照你們的機器人自己寫。兩顆以上馬達時，其他顆用 Follower 跟著。',
-            'The current slider values as a config snippet only, not a full subsystem: CAN IDs, motor direction (Inverted), follower direction, limits and safe test steps have to be written for your robot. With two or more motors, the others follow with Follower.',
-          )}
-        </p>
-        <div className="seg" role="group" aria-label={t('馬達控制器', 'Motor controller')}>
-          {(['phoenix', 'rev'] as const).map((b) => (
-            <button key={b} type="button" aria-pressed={brand.brand === b} onClick={() => setBrand({ brand: b })}>
-              {b === 'phoenix' ? 'Phoenix 6 (TalonFX)' : 'REV SPARK'}
-            </button>
-          ))}
-        </div>
-        {brand.brand === 'rev' && (
-          <div style={{ marginTop: 8 }}>
-            <RevNote />
-          </div>
+        {MOTOR_SPECS[mech.motor].ftc ? (
+          <p className="note">
+            {t(
+              `你選的是 FTC 馬達（${MOTOR_SPECS[mech.motor].label}），這裡先不產生程式碼：FTC 用 Control Hub 和 FTC SDK，設定方式跟 TalonFX、SPARK 不一樣。上面滑桿的 kS、kV、kP 是以 rps 為單位，搬到 FTC 程式前要自己換算成你們用的單位。`,
+              `You picked an FTC motor (${MOTOR_SPECS[mech.motor].label}), so no code is generated here yet: FTC uses the Control Hub and the FTC SDK, which are set up differently from TalonFX and SPARK. The kS, kV and kP on the sliders above are per rps; convert them to the units your FTC code uses.`,
+            )}
+          </p>
+        ) : (
+          <>
+            <p className="small muted">
+              {t(
+                '現在滑桿上的數字，只是設定片段，不是完整的子系統：CAN ID、馬達方向（Inverted）、Follower 方向、限位和安全的測試步驟要照你們的機器人自己寫。兩顆以上馬達時，其他顆用 Follower 跟著。',
+                'The current slider values as a config snippet only, not a full subsystem: CAN IDs, motor direction (Inverted), follower direction, limits and safe test steps have to be written for your robot. With two or more motors, the others follow with Follower.',
+              )}
+            </p>
+            <div className="seg" role="group" aria-label={t('馬達控制器', 'Motor controller')}>
+              {(['phoenix', 'rev'] as const).map((b) => (
+                <button key={b} type="button" aria-pressed={brand.brand === b} onClick={() => setBrand({ brand: b })}>
+                  {b === 'phoenix' ? 'Phoenix 6 (TalonFX)' : 'REV SPARK'}
+                </button>
+              ))}
+            </div>
+            {brand.brand === 'rev' && (
+              <div style={{ marginTop: 8 }}>
+                <RevNote />
+              </div>
+            )}
+            <pre className="code">{brand.brand === 'rev' ? revFlywheelJava(gains, mech, knobs, plan) : flywheelJava(gains, mech, knobs, plan)}</pre>
+          </>
         )}
-        <pre className="code">{brand.brand === 'rev' ? revFlywheelJava(gains, mech, knobs, plan) : flywheelJava(gains, mech, knobs, plan)}</pre>
       </div>
     </>
   )

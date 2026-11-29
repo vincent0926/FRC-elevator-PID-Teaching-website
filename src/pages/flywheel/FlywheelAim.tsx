@@ -24,7 +24,7 @@ import {
   type TrajectoryOption,
 } from '../../core/flywheel/flywheel'
 import { MOVE_SHOT_USAGE, moveShotJava } from '../../core/codegen/flywheel'
-import { BallFields, distanceHint, GoalDistanceField, HubPreset, MechFields, TurretFields } from './FlywheelForms'
+import { BallFields, distanceHint, GoalDistanceField, GoalPresets, MechFields, TurretFields } from './FlywheelForms'
 import { useRpsLimit, type MoveSettings } from './flywheelStore'
 import { yawText } from './flywheelTune'
 import { t } from '../../core/lang'
@@ -129,7 +129,7 @@ export function FlywheelAim({
             <NumberField label={t('目標高度', 'Target height')} value={plan.goalHeight} onChange={(x) => setP({ goalHeight: x })} min={0} max={5} step={0.05} unit="m" hint={t('0 = 地面', '0 = floor')} />
             <NumberField label={t('開口寬度', 'Opening width')} value={plan.goalWidth} onChange={(x) => setP({ goalWidth: x })} min={0.05} max={3} step={0.05} unit="m" />
           </div>
-          <HubPreset setP={setP} />
+          <GoalPresets plan={plan} setP={setP} />
         </div>
       </div>
 

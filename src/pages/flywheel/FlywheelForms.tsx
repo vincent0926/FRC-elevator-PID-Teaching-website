@@ -1,10 +1,13 @@
 import { NumberField } from '../../components/NumberField'
-import { MOTOR_SPECS, type MotorId } from '../../core/motors'
-import { backSurfaceRatio, GAME_PIECES_2026, HUB_2026, HUB_TAG_TO_CENTER, releaseAhead, releaseHeight, turretDeg, type DistanceFrom, type FlywheelMechanism, type ShotPlan } from '../../core/flywheel/flywheel'
+import { FRC_MOTORS, MOTOR_SPECS, type MotorId } from '../../core/motors'
+import { backSurfaceRatio, CELL_2026_27, GAME_PIECES_2026, GAME_PIECES_FTC_2026_27, HUB_2026, HUB_TAG_TO_CENTER, releaseAhead, releaseHeight, turretDeg, type DistanceFrom, type FlywheelMechanism, type ShotPlan } from '../../core/flywheel/flywheel'
 import { SHAPES, useDistanceRef } from './flywheelStore'
 import { t } from '../../core/lang'
 
-/** 射球飛輪 1F 和 3F「算轉速和仰角」共用的表單：機構、球、2026 HUB */
+/** 射球飛輪 1F 和 3F「算轉速和仰角」共用的表單：機構、球、目標（FRC 2026 HUB、FTC 2026–27 CELL） */
+
+const FTC_MOTORS = Object.values(MOTOR_SPECS).filter((m) => m.ftc)
+const PIECES = [...GAME_PIECES_2026, ...GAME_PIECES_FTC_2026_27]
 
 const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '—')
 
@@ -16,10 +19,17 @@ export function MechFields({ mech, setM }: { mech: FlywheelMechanism; setM: (p: 
           {t('馬達', 'Motor')}
           <span className="inp">
             <select value={mech.motor} onChange={(e) => setM({ motor: e.target.value as MotorId })} aria-label={t('馬達', 'Motor')}>
-              {Object.values(MOTOR_SPECS).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
+              {[
+                { label: 'FRC', motors: FRC_MOTORS },
+                { label: 'FTC', motors: FTC_MOTORS },
+              ].map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.motors.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </span>
@@ -50,6 +60,15 @@ export function MechFields({ mech, setM }: { mech: FlywheelMechanism; setM: (p: 
           </span>
         </label>
       </div>
+      {MOTOR_SPECS[mech.motor].ftc && (
+        <p className="small muted" style={{ margin: '8px 0 0' }}>
+          {MOTOR_SPECS[mech.motor].note && <>{MOTOR_SPECS[mech.motor].note} </>}
+          {t(
+            'FTC 馬達：模擬的控制器是照 TalonFX 每 1 ms 算一次，FTC 實際的控制週期不一樣；3F 先不產生程式碼。',
+            'FTC motor: the simulated controller runs every 1 ms like a TalonFX, which differs from FTC’s actual control loop; 3F doesn’t generate code for it yet.',
+          )}
+        </p>
+      )}
       {mech.back === 'rollers' && (
         <>
           <div className="fields three" style={{ marginTop: 12 }}>
@@ -76,9 +95,9 @@ export function MechFields({ mech, setM }: { mech: FlywheelMechanism; setM: (p: 
 /** 球的質量＋得分物件下拉選單（兩個欄位，放在 .fields 裡） */
 export function BallFields({ plan, setP }: { plan: ShotPlan; setP: (p: Partial<ShotPlan>) => void }) {
   // 質量剛好是某個得分物件就顯示它，自己改過質量就變回「自己填」
-  const piece = GAME_PIECES_2026.find((p) => Math.abs(p.mass - plan.ballMass) < 1e-6)?.id ?? ''
+  const piece = PIECES.find((p) => Math.abs(p.mass - plan.ballMass) < 1e-6)?.id ?? ''
   const pickPiece = (id: string) => {
-    const p = GAME_PIECES_2026.find((x) => x.id === id)
+    const p = PIECES.find((x) => x.id === id)
     if (p) setP({ ballMass: p.mass })
   }
   return (
@@ -89,15 +108,20 @@ export function BallFields({ plan, setP }: { plan: ShotPlan; setP: (p: Partial<S
         <span className="inp">
           <select value={piece} onChange={(e) => pickPiece(e.target.value)} aria-label={t('得分物件', 'Game piece')}>
             <option value="">{t('自己填質量', 'Enter mass yourself')}</option>
-            <optgroup label="FRC 2026 REBUILT">
-              {GAME_PIECES_2026.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                  {t('（', ' (')}
-                  {f(p.mass * 1000, 0)} g{t('）', ')')}
-                </option>
-              ))}
-            </optgroup>
+            {[
+              { label: 'FRC 2026 REBUILT', pieces: GAME_PIECES_2026 },
+              { label: 'FTC 2026–27 BIOBUZZ', pieces: GAME_PIECES_FTC_2026_27 },
+            ].map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.pieces.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                    {t('（', ' (')}
+                    {f(p.mass * 1000, 0)} g{t('）', ')')}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
         </span>
       </label>
@@ -105,23 +129,55 @@ export function BallFields({ plan, setP }: { plan: ShotPlan; setP: (p: Partial<S
   )
 }
 
-export function HubPreset({ setP }: { setP: (p: Partial<ShotPlan>) => void }) {
+/** POLLEN、NECTAR 的重量是推測的：選了就提醒自己秤 */
+function BallNote({ plan }: { plan: ShotPlan }) {
+  if (!GAME_PIECES_FTC_2026_27.some((p) => Math.abs(p.mass - plan.ballMass) < 1e-6)) return null
   return (
-    <div className="fw-preset">
-      <button className="btn small" type="button" onClick={() => setP(HUB_2026)}>
-        {t('套用 2026 HUB 高度', 'Use the 2026 HUB height')}
-      </button>
-      <span className="small muted">
-        {t(
-          <>
-          REBUILT 的 HUB：開口前緣離地 72 in（{f(HUB_2026.goalHeight, 2)} m），六角形開口寬 41.7 in（{f(HUB_2026.goalWidth, 2)} m）。目標距離照你站的位置自己填。
-          </>,
-          <>
-            REBUILT HUB: the opening’s front edge is 72 in ({f(HUB_2026.goalHeight, 2)} m) above the floor and the hexagonal opening is 41.7 in ({f(HUB_2026.goalWidth, 2)} m) wide. Fill in the target distance for where you’re standing.
-          </>,
-        )}
-      </span>
-    </div>
+    <p className="small muted" style={{ margin: '8px 0 0' }}>
+      {t(
+        'POLLEN、NECTAR 的重量手冊沒寫：AndyMark 商品頁列了 0.055 lb 和 0.091 lb，沒標哪顆，這裡照大小推測小的是 POLLEN。拿到球自己秤一下再填。',
+        'The manual doesn’t give POLLEN or NECTAR masses. AndyMark’s product page lists 0.055 lb and 0.091 lb without saying which is which, so the smaller one is assumed to be POLLEN. Weigh a real ball and enter it.',
+      )}
+    </p>
+  )
+}
+
+/** 套用比賽目標的高度和開口寬度：FRC 2026 HUB、FTC 2026–27 CELL；選了 FTC 的球時加一行重量的提醒 */
+export function GoalPresets({ plan, setP }: { plan: ShotPlan; setP: (p: Partial<ShotPlan>) => void }) {
+  return (
+    <>
+      <div className="fw-preset">
+        <button className="btn small" type="button" onClick={() => setP(HUB_2026)}>
+          {t('套用 2026 HUB 高度', 'Use the 2026 HUB height')}
+        </button>
+        <span className="small muted">
+          {t(
+            <>
+              FRC REBUILT 的 HUB：開口前緣離地 72 in（{f(HUB_2026.goalHeight, 2)} m），六角形開口寬 41.7 in（{f(HUB_2026.goalWidth, 2)} m）。目標距離照你站的位置自己填。
+            </>,
+            <>
+              FRC REBUILT HUB: the opening’s front edge is 72 in ({f(HUB_2026.goalHeight, 2)} m) above the floor and the hexagonal opening is 41.7 in ({f(HUB_2026.goalWidth, 2)} m) wide. Fill in the target distance for where you’re standing.
+            </>,
+          )}
+        </span>
+      </div>
+      <div className="fw-preset">
+        <button className="btn small" type="button" onClick={() => setP(CELL_2026_27)}>
+          {t('套用 FTC CELL 高度', 'Use the FTC CELL height')}
+        </button>
+        <span className="small muted">
+          {t(
+            <>
+              FTC BIOBUZZ 朝上的 CELL：開口下緣離地 53.5 in、上緣 65.6 in，取中間 59.6 in（{f(CELL_2026_27.goalHeight, 2)} m）；開口寬度用從側面看的 CELL 寬 12 in（{f(CELL_2026_27.goalWidth, 2)} m）。CELL 是斜 30° 的，這裡當成水平開口，只是估計。
+            </>,
+            <>
+              FTC BIOBUZZ upward-facing CELL: the opening’s bottom edge is 53.5 in and its top edge 65.6 in above the floor, so the middle, 59.6 in ({f(CELL_2026_27.goalHeight, 2)} m), is used; the width is the CELL’s 12 in side-view width ({f(CELL_2026_27.goalWidth, 2)} m). The CELL is tilted 30°, but it’s treated as a level opening here, so this is an estimate.
+            </>,
+          )}
+        </span>
+      </div>
+      <BallNote plan={plan} />
+    </>
   )
 }
 
