@@ -1,10 +1,10 @@
 import { NumberField } from '../../components/NumberField'
 import { FRC_MOTORS, MOTOR_SPECS, type MotorId } from '../../core/motors'
-import { backSurfaceRatio, CELL_2026_27, GAME_PIECES_2026, GAME_PIECES_FTC_2026_27, HUB_2026, HUB_TAG_TO_CENTER, releaseAhead, releaseHeight, turretDeg, type DistanceFrom, type FlywheelMechanism, type ShotPlan } from '../../core/flywheel/flywheel'
+import { backSurfaceRatio, GAME_PIECES_2026, GAME_PIECES_FTC_2026_27, HIVE_2026_27, HUB_2026, HUB_TAG_TO_CENTER, releaseAhead, releaseHeight, turretDeg, type DistanceFrom, type FlywheelMechanism, type ShotPlan } from '../../core/flywheel/flywheel'
 import { SHAPES, useDistanceRef } from './flywheelStore'
 import { t } from '../../core/lang'
 
-/** 射球飛輪 1F 和 3F「算轉速和仰角」共用的表單：機構、球、目標（FRC 2026 HUB、FTC 2026–27 CELL） */
+/** 射球飛輪 1F 和 3F「算轉速和仰角」共用的表單：機構、球、目標（FRC 2026 HUB、FTC 2026–27 蜂箱 HIVE） */
 
 const FTC_MOTORS = Object.values(MOTOR_SPECS).filter((m) => m.ftc)
 const PIECES = [...GAME_PIECES_2026, ...GAME_PIECES_FTC_2026_27]
@@ -142,7 +142,7 @@ function BallNote({ plan }: { plan: ShotPlan }) {
   )
 }
 
-/** 套用比賽目標的高度和開口寬度：FRC 2026 HUB、FTC 2026–27 CELL；選了 FTC 的球時加一行重量的提醒 */
+/** 套用比賽目標的高度和開口寬度：FRC 2026 HUB、FTC 2026–27 蜂箱（HIVE）；選了 FTC 的球時加一行重量的提醒 */
 export function GoalPresets({ plan, setP }: { plan: ShotPlan; setP: (p: Partial<ShotPlan>) => void }) {
   return (
     <>
@@ -162,16 +162,16 @@ export function GoalPresets({ plan, setP }: { plan: ShotPlan; setP: (p: Partial<
         </span>
       </div>
       <div className="fw-preset">
-        <button className="btn small" type="button" onClick={() => setP(CELL_2026_27)}>
-          {t('套用 FTC CELL 高度', 'Use the FTC CELL height')}
+        <button className="btn small" type="button" onClick={() => setP(HIVE_2026_27)}>
+          {t('套用 FTC 蜂箱高度', 'Use the FTC HIVE height')}
         </button>
         <span className="small muted">
           {t(
             <>
-              FTC BIOBUZZ 朝上的 CELL：開口下緣離地 53.5 in、上緣 65.6 in，取中間 59.6 in（{f(CELL_2026_27.goalHeight, 2)} m）；開口寬度用從側面看的 CELL 寬 12 in（{f(CELL_2026_27.goalWidth, 2)} m）。CELL 是斜 30° 的，這裡當成水平開口，只是估計。
+              FTC BIOBUZZ 的蜂箱（HIVE）：射進朝上的那一格，開口下緣離地 53.5 in、上緣 65.6 in，取中間 59.6 in（{f(HIVE_2026_27.goalHeight, 2)} m）；開口寬度用從側面看的寬度 12 in（{f(HIVE_2026_27.goalWidth, 2)} m）。開口是斜 30° 的，這裡當成水平開口，只是估計。
             </>,
             <>
-              FTC BIOBUZZ upward-facing CELL: the opening’s bottom edge is 53.5 in and its top edge 65.6 in above the floor, so the middle, 59.6 in ({f(CELL_2026_27.goalHeight, 2)} m), is used; the width is the CELL’s 12 in side-view width ({f(CELL_2026_27.goalWidth, 2)} m). The CELL is tilted 30°, but it’s treated as a level opening here, so this is an estimate.
+              FTC BIOBUZZ HIVE: shoot into the upward-facing cell. The opening’s bottom edge is 53.5 in and its top edge 65.6 in above the floor, so the middle, 59.6 in ({f(HIVE_2026_27.goalHeight, 2)} m), is used; the width is the 12 in side-view width ({f(HIVE_2026_27.goalWidth, 2)} m). The opening is tilted 30°, but it’s treated as a level opening here, so this is an estimate.
             </>,
           )}
         </span>

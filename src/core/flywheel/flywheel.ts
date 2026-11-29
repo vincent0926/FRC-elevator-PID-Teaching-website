@@ -221,10 +221,11 @@ export const GAME_PIECES_2026 = [
 ]
 
 /**
- * FTC 2026–2027 BIOBUZZ 朝上的 CELL（Competition Manual TU11 圖 9-10）：開口下緣離地 53.5 in、上緣 65.6 in，取中間；
- * 開口寬度用從側面看的 CELL 寬 12 in（球從這個方向飛進去）。CELL 斜 30°，這裡當成水平的開口（決策 163）。
+ * FTC 2026–2027 BIOBUZZ 的蜂箱 HIVE（Competition Manual TU11 圖 9-10）：射進朝上那一格（CELL），
+ * 開口下緣離地 53.5 in、上緣 65.6 in（Bottom／Top of HIVE Opening），取中間；開口寬度用從側面看的 CELL 寬 12 in
+ * （球從這個方向飛進去）。開口斜 30°，這裡當成水平的開口（決策 163）。
  */
-export const CELL_2026_27 = { goalHeight: ((53.5 + 65.6) / 2) * 0.0254, goalWidth: 12 * 0.0254 }
+export const HIVE_2026_27 = { goalHeight: ((53.5 + 65.6) / 2) * 0.0254, goalWidth: 12 * 0.0254 }
 
 /**
  * FTC 2026–2027 BIOBUZZ 的得分物件（手冊 9.8）：POLLEN 約 2.8 in、NECTAR 約 3.6 in 的塑膠球。
