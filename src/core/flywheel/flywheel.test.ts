@@ -3,7 +3,9 @@ import { motorModel } from '../motors'
 import {
   angleFromTurret,
   turretDeg,
+  HIVE_2026_27,
   GAME_PIECES_2026,
+  GAME_PIECES_FTC_2026_27,
   HUB_2026,
   HUB_TAG_TO_CENTER,
   computeFlywheelFeedforward,
@@ -271,6 +273,33 @@ describe('2026 得分物件', () => {
     expect(m['fuel-light']).toBe(0.203)
     expect(m['fuel-heavy']).toBe(0.227)
     expect(m.fuel).toBe(0.215)
+  })
+})
+
+describe('FTC 2026–27 BIOBUZZ', () => {
+  // goBILDA 5203 1:1 直接帶 96 mm 的輪子，站在 2 m 外射
+  const ftc = { ...DEFAULT_FLYWHEEL, motor: 'gobilda5203' as const, motorCount: 2, wheelMass: 0.3, wheelRadius: 0.048 }
+  it('蜂箱取開口上下緣中間 59.55 in，寬 12 in', () => {
+    expect(HIVE_2026_27.goalHeight).toBeCloseTo(1.513, 3)
+    expect(HIVE_2026_27.goalWidth).toBeCloseTo(0.305, 3)
+  })
+  it('POLLEN 0.055 lb、NECTAR 0.091 lb 換成 kg，POLLEN 比較輕', () => {
+    const m = Object.fromEntries(GAME_PIECES_FTC_2026_27.map((p) => [p.id, p.mass]))
+    expect(m.pollen).toBe(0.025)
+    expect(m.nectar).toBe(0.041)
+  })
+  it('goBILDA 5203 飛輪打得到蜂箱，要的轉速在馬達空載轉速以內', () => {
+    // 2 m 外要射比較陡，球才會在往下掉時經過蜂箱開口的高度
+    const plan = { ...DEFAULT_PLAN, ...HIVE_2026_27, height: 0.3, goalDistance: 2, angle: (60 * Math.PI) / 180 }
+    const w = wheelForGoal(ftc.wheelRadius, plan)
+    expect(w).not.toBeNull()
+    expect(w!).toBeLessThan(motorModel('gobilda5203').freeSpeedRadPerSec)
+  })
+  it('FTC 馬達的前饋是有限的正數；Core Hex 轉速低，kV 比 goBILDA 大很多', () => {
+    const fast = computeFlywheelFeedforward(ftc)
+    const slow = computeFlywheelFeedforward({ ...ftc, motor: 'revCoreHex' })
+    for (const v of [fast.kV, fast.kA, slow.kV, slow.kA]) expect(Number.isFinite(v) && v > 0).toBe(true)
+    expect(slow.kV).toBeGreaterThan(fast.kV * 20)
   })
 })
 

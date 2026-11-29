@@ -17,7 +17,7 @@ npm run build      # 輸出到 dist/，GitHub Actions 自動部署到 Pages
 
 - `src/core/`：純 TypeScript，**不可 import React 或 DOM**，Web Worker 與測試都直接用
   - `lang.ts` 介面語言：`t('中文', 'English')`，預設中文；`app/langInit.ts` 決定語言、`app/LangToggle.tsx` 右上角中／EN（換語言重新載入，決策 132）
-  - `units.ts` SI ↔ Phoenix 6 轉數制；`motors.ts` 馬達常數；`feedforward.ts` kG、kV、kA、等效質量
+  - `units.ts` SI ↔ Phoenix 6 轉數制；`motors.ts` 馬達常數（FTC 馬達標 `ftc`，只給射球飛輪，電梯、手臂用 `FRC_MOTORS`，決策 163）；`feedforward.ts` kG、kV、kA、等效質量
   - `profile.ts` Motion Magic 梯形軌跡；`controller/slot0.ts` Slot0 控制公式（含積分防飽和教學選項）
   - `physics/` 受控體（控制輸入 u 以電壓 [V] 表示，不是「電壓是力」）與 RK4 閉迴路模擬、達標標準 `spec.ts`、穩健性測試 `robustness.ts`、模型校正 `calibrate.ts`
   - `arm/` 手臂前饋 `feedforward.ts`（kG·cos θ、轉動慣量）、受控體 `plant.ts`（共用 physics 的 simulate，`gravityCosine`）、範例日誌 `sampleLog.ts`（ArmIO 欄位）

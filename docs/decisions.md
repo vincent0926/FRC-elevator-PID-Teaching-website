@@ -447,3 +447,8 @@
 |---|---|---|
 | 162 | 側欄樓層高度改成 CSS 變數 `--floor-h`（`.shaft` 上設定：預設 58px，視窗高 ≤ 860px 時 48px、≤ 720px 時 40px），車廂位移在 `Shell.tsx` 用 `calc(var(--floor-h) * n)`，置中位置也從變數算；`.shaft` 加 `overflow-y: auto` 當最後保險（手機底部導覽改回 `overflow: visible`）。總覽頁、選機構畫面只留標題和一句話，細節在使用說明 | 使用者回報筆電放大 125% 時側欄底部的配色選單被擠出畫面；樓層原本固定 58px × 7 層，加上品牌和底部列超過視窗高。小字解說太多也是使用者回報的 |
 
+## v0.57 實作時新增的決策
+
+| # | 決策 | 理由 |
+|---|---|---|
+| 163 | 射球飛輪加 FTC 2026–27 BIOBUZZ：目標「套用 FTC 蜂箱高度」（`HIVE_2026_27`）= 蜂箱 HIVE 朝上那一格的開口上下緣（Bottom／Top of HIVE Opening 53.5、65.6 in，Competition Manual TU11 圖 9-10）的中間 59.55 in、寬 12 in（從側面看的寬度），開口斜 30° 當成水平開口；得分物件 POLLEN 2.8 in = 0.055 lb、NECTAR 3.6 in = 0.091 lb（AndyMark 商品頁，沒標哪顆，照大小推測，畫面標「重量未確認」）；FTC 馬達 goBILDA 5203 1:1、REV HD Hex（不帶減速箱）、REV Core Hex（內建 72:1，規格當輸出軸，空載電流原廠沒寫當 0 並在畫面說明）。FTC 馬達在 `motors.ts` 標 `ftc`，只出現在射球飛輪（電梯、手臂用 `FRC_MOTORS`，參數格式 `MotorIdSchema` 不變），3F「程式設定」選 FTC 馬達時不產生程式碼 | 隊員要調 FTC 射球；FLOWER 是放進去的，用射的目標是蜂箱（射進朝上的 CELL，手冊圖上量的就是 HIVE Opening）。目標高度和寬度是使用者選的（取開口中間、12 in）；FTC 用 Control Hub 和 FTC SDK，跟 Phoenix 6、SPARK 設定方式不同，先只做計算和模擬 |

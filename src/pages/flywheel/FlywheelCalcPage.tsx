@@ -20,10 +20,11 @@ import {
   angleFromTurret,
   turretDeg,
 } from '../../core/flywheel/flywheel'
-import { BallFields, distanceHint, GoalDistanceField, HubPreset, MechFields, TurretFields } from './FlywheelForms'
+import { BallFields, distanceHint, GoalDistanceField, GoalPresets, MechFields, TurretFields } from './FlywheelForms'
 import { FlywheelAim } from './FlywheelAim'
 import { loadFlywheelStyle, useFlywheelMechanism, useMoveSettings, useSanitized, useShotPlan } from './flywheelStore'
 import { t } from '../../core/lang'
+import { MOTOR_SPECS } from '../../core/motors'
 import { fixed as f } from '../../core/format'
 
 /**
@@ -146,7 +147,7 @@ function CustomCalc() {
               <NumberField label={t('目標高度', 'Target height')} value={plan.goalHeight} onChange={(x) => setP({ goalHeight: x })} min={0} max={5} step={0.05} unit="m" hint={t('0 = 地面', '0 = floor')} />
               <NumberField label={t('開口寬度', 'Opening width')} value={plan.goalWidth} onChange={(x) => setP({ goalWidth: x })} min={0.05} max={3} step={0.05} unit="m" />
             </div>
-            <HubPreset setP={setP} />
+            <GoalPresets plan={plan} setP={setP} />
             <div style={{ marginTop: 12 }}>
               <TurretFields plan={plan} setP={setP} angle={plan.angle} />
             </div>
@@ -205,7 +206,7 @@ function CustomCalc() {
         </div>
 
         <aside className="panel card-param" aria-live="polite">
-          <h2>{t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}</h2>
+          <h2>{MOTOR_SPECS[mech.motor].ftc ? t('前饋與回授參數（rps）', 'Feedforward and feedback gains (rps)') : t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}</h2>
           <div style={{ overflowX: 'auto' }}>
             <table className="tbl">
               <thead>
