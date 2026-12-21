@@ -116,7 +116,7 @@ function Cosine({ m, ff }: ArmLessonCtx) {
         </>,
       )}
       <div className="formula">{t('撐住手臂要的電壓 = kG × cos θ（θ = 0° 是水平）', 'voltage to hold the arm = kG × cos θ (θ = 0° is horizontal)')}</div>
-      <div style={{ overflowX: 'auto' }}>
+      <div className="scroll-x">
         <table className="tbl">
           <thead>
             <tr>
@@ -266,7 +266,7 @@ function WhyCosine({ m, ff, kP }: ArmLessonCtx) {
         </>,
       )}
       <Chart x={d.t} series={d.series} height={200} yLabel="°" />
-      <div style={{ overflowX: 'auto' }}>
+      <div className="scroll-x">
         <table className="tbl">
           <thead>
             <tr>

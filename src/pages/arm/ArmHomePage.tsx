@@ -65,11 +65,11 @@ export function ArmHomePage() {
         </div>
         <div className="panel">
           <h2>{t('手臂跟電梯差在哪', 'How an arm differs from an elevator')}</h2>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x">
             <table className="tbl">
               <thead>
                 <tr>
-                  <th></th>
+                  <th>{t('比較', 'Compare')}</th>
                   <th>{t('電梯', 'Elevator')}</th>
                   <th>{t('手臂', 'Arm')}</th>
                 </tr>

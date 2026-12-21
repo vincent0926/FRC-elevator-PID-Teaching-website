@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore, type PageId } from './store'
 import { loadJson, saveJson } from '../storage/local'
-import { UpdateBanner } from './UpdateBanner'
 import { ErrorBoundary } from './ErrorBoundary'
 import { COURSE_URL, courseChapterUrl } from '../core/deepLink'
 import { t } from '../core/lang'
 import { PALETTES, loadPalette, setPalette, type Palette } from './palette'
 import { SiteFooter } from './SiteFooter'
+import { useScrollFocus } from './useScrollFocus'
 
 /** 井道導覽：樓層由下往上，車廂（強調色，預設黃色）停在目前頁面。 */
 
@@ -59,6 +59,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const flywheel = track === 'flywheel'
   const floors = flywheel ? FLOORS.filter((f) => FLYWHEEL_PAGES.includes(f.id)) : FLOORS
   const page = flywheel && !FLYWHEEL_PAGES.includes(storePage) ? 'calc' : storePage
+  const main = useRef<HTMLElement>(null)
+  useScrollFocus(main)
   const [theme, setTheme] = useState<Theme>(() => loadJson<Theme>('theme', null))
 
   useEffect(() => {
@@ -71,13 +73,17 @@ export function Shell({ children }: { children: ReactNode }) {
   // 深層連結的 &section=：等頁面畫出來再捲過去，<details> 順便打開
   useEffect(() => {
     if (!pendingSection) return
-    const t = window.setTimeout(() => {
+    // 頁面是分開下載的，可能還沒畫出來：每 50 ms 找一次，最多等 5 秒
+    let tries = 0
+    const timer = window.setInterval(() => {
       const el = document.getElementById(pendingSection)
+      if (!el && ++tries < 100) return
+      window.clearInterval(timer)
       if (el instanceof HTMLDetailsElement) el.open = true
       el?.scrollIntoView({ block: 'start' })
       clearPendingSection()
     }, 50)
-    return () => window.clearTimeout(t)
+    return () => window.clearInterval(timer)
   }, [page, pendingSection, clearPendingSection])
 
   const toggleTheme = () => {
@@ -88,7 +94,6 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <UpdateBanner />
       <div className="app">
         <nav className="shaft" aria-label={t('主選單', 'Main menu')}>
           <div className="brand">
@@ -140,7 +145,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </nav>
-        <main>
+        <main ref={main}>
           {courseChapter !== null && (
             <a className="course-back" href={courseChapterUrl(courseChapter)}>
               {t(`← 回到課程第 ${courseChapter} 章`, `← Back to course chapter ${courseChapter}`)}

@@ -452,3 +452,13 @@
 | # | 決策 | 理由 |
 |---|---|---|
 | 163 | 射球飛輪加 FTC 2026–27 BIOBUZZ：目標「套用 FTC 蜂箱高度」（`HIVE_2026_27`）= 蜂箱 HIVE 朝上那一格的開口上下緣（Bottom／Top of HIVE Opening 53.5、65.6 in，Competition Manual TU11 圖 9-10）的中間 59.55 in、寬 12 in（從側面看的寬度），開口斜 30° 當成水平開口；得分物件 POLLEN 2.8 in = 0.055 lb、NECTAR 3.6 in = 0.091 lb（AndyMark 商品頁，沒標哪顆，照大小推測，畫面標「重量未確認」）；FTC 馬達 goBILDA 5203 1:1、REV HD Hex（不帶減速箱）、REV Core Hex（內建 72:1，規格當輸出軸，空載電流原廠沒寫當 0 並在畫面說明）。FTC 馬達在 `motors.ts` 標 `ftc`，只出現在射球飛輪（電梯、手臂用 `FRC_MOTORS`，參數格式 `MotorIdSchema` 不變），3F「程式設定」選 FTC 馬達時不產生程式碼 | 隊員要調 FTC 射球；FLOWER 是放進去的，用射的目標是蜂箱（射進朝上的 CELL，手冊圖上量的就是 HIVE Opening）。目標高度和寬度是使用者選的（取開口中間、12 in）；FTC 用 Control Hub 和 FTC SDK，跟 Phoenix 6、SPARK 設定方式不同，先只做計算和模擬 |
+
+## v0.58 實作時新增的決策
+
+| # | 決策 | 理由 |
+|---|---|---|
+| 164 | 瀏覽記錄用 `history.pushState`，每筆的 `state` 記 `{ track }`（null = 選機構），`store.tsx` 只聽 `popstate`；手動改 `#樓層` 那筆沒有 state，機構不變。深層連結、分享連結直接進機構時順便記 `splashSeen` | 原本只有 hash，換機構後按上一頁只換樓層、不換機構；從課程連進來的人按「換機構」會跳出進站畫面 |
+| 165 | 每一頁用 `React.lazy` 分開下載（`App.tsx` 的 `page()`），進站 1.5 秒後在背景抓其他頁；`main.tsx` 只決定語言，其他都在動態 import 的 `boot.tsx`；舊分頁抓不到檔案（`vite:preloadError`）重新載入一次，一分鐘內不重複 | 單一 JS 約 1150 KB，手機網路慢。共用檔案會比入口先執行，模組層級的 `t()` 會在決定語言前就跑，所以入口一定要動態 import |
+| 166 | 3F 的第一張圖和滑桿放在 `.sim-live`：≥ 1200px 左右並排；較窄時圖用 `position: sticky` 黏在滑桿上方（視窗高 < 640px 不黏）。射球飛輪先滑桿和圖、再射球設定，邊移動邊射維持設定在前；目標、砲台欄位收進「目標和砲台位置」。右上角中／EN 改成跟頁面一起捲走 | 原本滑桿和圖差 600～1300 px，拖的時候看不到結果，學不到「改這個會怎樣」；固定的中／EN 會蓋住黏住的圖 |
+| 167 | 備份檔 `core/backup.ts`：localStorage 裡本站的項目包成 JSON，不含語言和統計開關（`stats-off`，匯入別人的檔案不能把統計打開）；還原前要確認，存到一半失敗就全部改回原本的；內容由各 `usePersisted` 的 `parse` 檢查 | 資料只在瀏覽器裡，換電腦、清資料就沒了；網站沒有後端，不做帳號同步 |
+| 168 | 比畫面寬的表格用 `.scroll-x`（`position: relative` 關住 `.sr-only`），真的要捲時由 `useScrollFocus` 加 tabindex；`UpdateBanner` 移到 `App`，進站、選機構畫面也註冊離線快取但不顯示橫條；字型快取上限 20 → 400 個檔 | 絕對定位的隱藏文字逃出捲動容器會撐寬頁面；Noto Sans TC 切成一百多個小檔，快取太少離線會混字體 |

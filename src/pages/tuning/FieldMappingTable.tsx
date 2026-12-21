@@ -39,7 +39,7 @@ export function FieldMappingTable({ entries, mapping, onChange, mechanism }: Pro
   const set = (k: RoleKey, patch: Partial<FieldMapping[RoleKey]>) => onChange({ ...mapping, [k]: { ...mapping[k], ...patch } })
 
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div className="scroll-x">
       <table className="tbl" style={{ marginTop: 10 }}>
         <thead>
           <tr>

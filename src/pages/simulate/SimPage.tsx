@@ -432,33 +432,42 @@ export function SimPage() {
             </div>
           )}
           <PlaybackBar result={result} pb={pb} />
-          {!challenge && (
-            <TuneSliders
-              mechanism="elevator"
-              values={ps}
-              theory={theory}
-              editingCustom={source === 'custom'}
-              sourceLabel={SOURCES.find((x) => x.id === source)!.label}
-              onEdit={tweak}
-              onResetAll={resetToTheory}
-              units={ELEVATOR_UNITS}
-              rotation={{
-                perRot: metersPerRotation(mechanism.drumRadius),
-                note: t(`鼓輪轉 1 圈 = ${metersPerRotation(mechanism.drumRadius).toFixed(4)} m`, `One drum turn = ${metersPerRotation(mechanism.drumRadius).toFixed(4)} m`),
-                copy: ps.slotByDirection ? t('kV、kA、kP、kI、kD 的數字 Slot0Configs（往上）和 Slot1Configs（往下）都填一樣的；kS、kG 照下面參數區的往上、往下分開填；巡航速度、加速度填 MotionMagicConfigs。', 'kV, kA, kP, kI and kD go into both Slot0Configs (up) and Slot1Configs (down) the same; set kS and kG separately for up and down in the gain section below; cruise velocity and acceleration go into MotionMagicConfigs.') : undefined,
-              }}
-              disabled={ps.slotByDirection ? { kS: t('開了往下 Slot 1，kS 在下面的參數區分往上、往下設', 'With the down Slot 1 on, set kS separately for up and down in the gain section below'), kG: t('開了往下 Slot 1，kG 在下面的參數區分往上、往下設', 'With the down Slot 1 on, set kG separately for up and down in the gain section below') } : undefined}
-            />
-          )}
-          {charts && result && (
-            <>
-              <Chart title={t('位置', 'Position')} x={result.t} series={charts.pos} height={220} yLabel="m" syncKey="sim" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('虛線是 Motion Magic 的軌跡（電梯應該在的高度），實線是電梯真的位置（鼓輪線位移）。兩條線貼在一起就是跟得好。', 'The dashed line is the Motion Magic profile (where the elevator should be) and the solid line is the real position (drum rope displacement). When the two lines overlap, it’s tracking well.')} />
+          {/* 第一張圖跟滑桿放在一起：寬螢幕左右並排，窄螢幕圖黏在上面，拖滑桿時一定看得到結果（決策 166） */}
+          <div className={challenge ? 'sim-live no-tune' : 'sim-live'}>
+            <div className="sim-live-main">
+              {charts && result && (
+                <div className="sim-live-chart">
+                  <Chart title={t('位置', 'Position')} x={result.t} series={charts.pos} height={220} yLabel="m" syncKey="sim" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('虛線是 Motion Magic 的軌跡（電梯應該在的高度），實線是電梯真的位置（鼓輪線位移）。兩條線貼在一起就是跟得好。', 'The dashed line is the Motion Magic profile (where the elevator should be) and the solid line is the real position (drum rope displacement). When the two lines overlap, it’s tracking well.')} />
+                </div>
+              )}
+              {!challenge && (
+                <TuneSliders
+                  mechanism="elevator"
+                  values={ps}
+                  theory={theory}
+                  editingCustom={source === 'custom'}
+                  sourceLabel={SOURCES.find((x) => x.id === source)!.label}
+                  onEdit={tweak}
+                  onResetAll={resetToTheory}
+                  units={ELEVATOR_UNITS}
+                  rotation={{
+                    perRot: metersPerRotation(mechanism.drumRadius),
+                    note: t(`鼓輪轉 1 圈 = ${metersPerRotation(mechanism.drumRadius).toFixed(4)} m`, `One drum turn = ${metersPerRotation(mechanism.drumRadius).toFixed(4)} m`),
+                    copy: ps.slotByDirection ? t('kV、kA、kP、kI、kD 的數字 Slot0Configs（往上）和 Slot1Configs（往下）都填一樣的；kS、kG 照下面參數區的往上、往下分開填；巡航速度、加速度填 MotionMagicConfigs。', 'kV, kA, kP, kI and kD go into both Slot0Configs (up) and Slot1Configs (down) the same; set kS and kG separately for up and down in the gain section below; cruise velocity and acceleration go into MotionMagicConfigs.') : undefined,
+                  }}
+                  disabled={ps.slotByDirection ? { kS: t('開了往下 Slot 1，kS 在下面的參數區分往上、往下設', 'With the down Slot 1 on, set kS separately for up and down in the gain section below'), kG: t('開了往下 Slot 1，kG 在下面的參數區分往上、往下設', 'With the down Slot 1 on, set kG separately for up and down in the gain section below') } : undefined}
+                />
+              )}
+            </div>
+            {charts && result && (
+              <div className="sim-live-rest stack">
               <Chart title={t('跟隨誤差', 'Following error')} x={result.t} series={charts.err} height={170} yLabel="cm" syncKey="sim" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('軌跡減實際位置。正的是落後（還沒到）、負的是超前或衝過頭。停住後應該回到 0 附近。', 'Profile minus actual position. Positive is lagging (not there yet); negative is ahead or overshooting. After stopping it should return near 0.')} />
               <Chart title={t('速度', 'Velocity')} x={result.t} series={charts.vel} height={170} yLabel="m/s" syncKey="sim" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('虛線是軌跡要的速度（梯形：加速、等速、減速），實線是真的速度。', 'The dashed line is the profile’s velocity (trapezoid: accelerate, cruise, decelerate) and the solid line is the real velocity.')} />
               <Chart title={t('電壓（前饋 + 回授）', 'Voltage (feedforward + feedback)')} x={result.t} series={charts.volt} height={190} yLabel="V" syncKey="sim" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('綠線是前饋（kS + kG + kV·v + kA·a，照軌跡事先算好），紅線是回授（P+I+D，看誤差補的）。前饋準的時候紅線幾乎是 0；紅線一直偏同一邊，就是前饋哪裡不對。', 'The green line is feedforward (kS + kG + kV·v + kA·a, computed ahead from the profile) and the red line is feedback (P+I+D, making up the error). With accurate feedforward the red line is almost 0; if it stays on one side, something in the feedforward is off.')} />
               <Chart title={t('電流', 'Current')} x={result.t} series={charts.cur} height={170} yLabel="A" syncKey="sim" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('每顆馬達的電流。貼著電流限制（真實模型）時馬達已經出全力，調 PID 沒有用，要放慢 Motion Magic。', 'Current per motor. When it’s pinned at the current limit (realistic model) the motor is already giving everything; tuning PID won’t help, so slow down Motion Magic.')} />
-            </>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

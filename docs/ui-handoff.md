@@ -28,8 +28,8 @@ Service Worker 會快取舊版，測建置結果時換新的瀏覽器設定檔�
 | 顏色、圓角、陰影、字型（CSS 變數） | `theme.css` 最上面 `:root`（淺色）、`:root[data-theme="dark"]`（深色） |
 | 5 種配色風格（預設、隊服 team、北歐 nordic、科技 tech、可愛 cute） | `theme.css` 的 `:root[data-palette="…"]` 段落；`src/app/palette.ts` 是選單 |
 | 整體外框：左側「井道」樓層導覽、手機底部導覽 | `src/app/Shell.tsx` + theme.css 的 `.shaft`、`.floor`、`.app`（約 201–230 行） |
-| 進站畫面、選機構、電梯門過場 | `Splash.tsx`、`Chooser.tsx`、`Doors.tsx`、`motion.ts` |
-| 每頁底部、語言切換、更新提示 | `SiteFooter.tsx`、`LangToggle.tsx`、`UpdateBanner.tsx` |
+| 進站畫面、選機構、電梯門過場 | `src/app/` 的 `Splash.tsx`、`Chooser.tsx`、`Doors.tsx`、`motion.ts` |
+| 每頁底部、語言切換、更新提示 | `src/app/` 的 `SiteFooter.tsx`、`BackupPanel.tsx`、`LangToggle.tsx`、`UpdateBanner.tsx` |
 | 共用元件（卡片、輸入、測驗、折疊、流程、滑桿） | `src/components/`：`ParamCard`、`NumberField`、`Quiz`、`Exercise`、`Fold`、`Workflow`、`StepBar`、`TuneSliders`、`HelpLink`、`QuickStart`、`LessonList` |
 | 圖表（uPlot） | `src/components/Chart.tsx`、`seriesStyle.ts` |
 | 各頁內容 | `src/pages/{home,calculate,tuning,simulate,learn,lessons,arm,flywheel,guide}/` |
@@ -56,6 +56,8 @@ Service Worker 會快取舊版，測建置結果時換新的瀏覽器設定檔�
 ## 5. 響應式斷點（現有）
 
 `max-width: 980px`（雙欄變單欄）、`720px`（手機：側欄變底部導覽、`main` 底部留 110px）、`640px`、`560px`、`360px`（320px 窄螢幕）；`max-height: 860px / 720px`（矮螢幕縮樓層高度）。改版面時**至少用 1440、980、720、390、320 寬度各看一次**，不可出現橫向捲動。
+
+3F 模擬另有 `1200px`：以上滑桿和圖並排，以下第一張圖黏在滑桿上方（`.sim-live`，決策 166）。比畫面寬的表格用 `.scroll-x`，不要自己寫 `overflow-x`（決策 168）。
 
 ## 6. 可以優先改善的方向（建議，不是規定）
 

@@ -18,7 +18,7 @@ export function KindTag({ kind }: { kind: SourceKind }) {
 
 function Table({ rows, first }: { rows: SourceRow[]; first: string }) {
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div className="scroll-x">
       <table className="tbl src-tbl">
         <thead>
           <tr>

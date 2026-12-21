@@ -43,7 +43,7 @@ export function TuningGuide({
           {t('積分飽和示範', 'Windup demo')}
         </button>
       </div>
-      <ol className="guide-steps">
+      <ol className="tune-steps">
         {TUNING_STEPS.map((s, i) => (
           <li key={s.title} className={step === i ? 'on' : undefined}>
             <div className="row" style={{ justifyContent: 'space-between' }}>

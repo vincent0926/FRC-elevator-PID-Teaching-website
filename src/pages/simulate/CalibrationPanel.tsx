@@ -126,7 +126,7 @@ export function CalibrationPanel({ onApply }: { onApply: (c: Calibration) => voi
       {src && !result && <div className="warn">{t('這份日誌擬合不出來：需要有上下移動、而且記錄了輸出電壓和速度。', 'This log can’t be fitted: it needs up-and-down moves with output voltage and velocity recorded.')}</div>}
       {src && result && (
         <>
-          <div style={{ overflowX: 'auto', marginTop: 12 }}>
+          <div className="scroll-x" style={{ marginTop: 12 }}>
             <table className="tbl">
               <thead>
                 <tr>

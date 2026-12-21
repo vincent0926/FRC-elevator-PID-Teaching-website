@@ -41,3 +41,44 @@ export function saveSession(key: string, value: string | null): void {
     // 儲存失敗不影響使用
   }
 }
+
+/** 這個網站存在瀏覽器裡的所有東西（備份用）；讀不懂的項目略過 */
+export function dumpAll(): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (!k?.startsWith(PREFIX)) continue
+      try {
+        out[k.slice(PREFIX.length)] = JSON.parse(localStorage.getItem(k)!)
+      } catch {
+        // 壞掉的項目不備份
+      }
+    }
+  } catch {
+    // 瀏覽器不給讀：當成沒有資料
+  }
+  return out
+}
+
+/** 用備份蓋掉同名的項目。中途失敗（空間滿了）就全部改回原本的，不會只還原一半 */
+export function restoreAll(data: Record<string, unknown>): boolean {
+  const before = dumpAll()
+  for (const [k, v] of Object.entries(data)) {
+    if (saveJson(k, v)) continue
+    for (const key of Object.keys(data)) {
+      if (key in before) saveJson(key, before[key])
+      else removeItem(key)
+    }
+    return false
+  }
+  return true
+}
+
+function removeItem(key: string): void {
+  try {
+    localStorage.removeItem(PREFIX + key)
+  } catch {
+    // 刪不掉就算了
+  }
+}

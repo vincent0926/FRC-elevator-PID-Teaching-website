@@ -8,7 +8,8 @@ import { t } from '../core/lang'
  * 離線時兩者都安靜失敗，網站照常用快取。
  */
 
-export function UpdateBanner() {
+/** hidden：進站、選機構畫面不顯示橫條，但離線快取照樣註冊；進了機構才顯示提示 */
+export function UpdateBanner({ hidden }: { hidden: boolean }) {
   const [latest, setLatest] = useState<string | null>(null)
   const [offlineReady, setOfflineReady] = useState(false)
   const [update, setUpdate] = useState<((reload?: boolean) => Promise<void>) | null>(null)
@@ -35,6 +36,7 @@ export function UpdateBanner() {
     }
   }, [])
 
+  if (hidden) return null
   if (update || latest) {
     return (
       <div className="banner" role="status">

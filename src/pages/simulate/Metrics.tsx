@@ -63,7 +63,7 @@ export function MetricsTable({
   return (
     <div className="panel" style={{ marginTop: 20 }}>
       <h2>{t('指標', 'Metrics')}</h2>
-      <div style={{ overflowX: 'auto' }}>
+      <div className="scroll-x">
         <table className="tbl">
           <thead>
             <tr>

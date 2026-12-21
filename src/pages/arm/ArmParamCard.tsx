@@ -42,8 +42,8 @@ export function ArmParamCard({ ps, notes, tags }: { ps: ArmParameterSet; notes?:
             <dd>
               <FlashValue value={v} />
             </dd>
-            <span className="u">{u}</span>
-            <span className="rot">{rot}</span>
+            <dd className="u">{u}</dd>
+            <dd className="rot">{rot}</dd>
           </div>
         ))}
       </dl>

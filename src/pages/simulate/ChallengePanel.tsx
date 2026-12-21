@@ -118,7 +118,7 @@ export function ChallengePanel({
           </p>
           {solution && (
             <>
-              <div style={{ overflowX: 'auto' }}>
+              <div className="scroll-x">
                 <table className="tbl" style={{ margin: '6px 0' }}>
                   <thead>
                     <tr>

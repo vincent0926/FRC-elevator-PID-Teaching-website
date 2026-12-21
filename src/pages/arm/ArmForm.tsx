@@ -14,7 +14,7 @@ export function ArmForm({ m, onChange, voltsPerDeg, onVoltsPerDeg }: { m: ArmMec
   return (
     <form className="panel" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
       <fieldset className="fs">
-        <h3>{t('馬達', 'Motor')}</h3>
+        <h2 className="h3">{t('馬達', 'Motor')}</h2>
         <div className="fields">
           <label className="f">
             {t('馬達型號', 'Motor model')}
@@ -45,7 +45,7 @@ export function ArmForm({ m, onChange, voltsPerDeg, onVoltsPerDeg }: { m: ArmMec
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('傳動', 'Drivetrain')}</h3>
+        <h2 className="h3">{t('傳動', 'Drivetrain')}</h2>
         <div className="fields">
           <NumberField label={t('齒比（馬達圈數 : 手臂 1 圈）', 'Gear ratio (motor turns : 1 arm turn)')} value={m.gearRatio} onChange={(v) => set('gearRatio', v)} unit=": 1" min={0.01} hint={t('包含齒輪箱和鏈條、皮帶的減速，全部乘起來', 'Include the gearbox and any chain or belt reduction, all multiplied together')} />
           <label className="f">
@@ -76,7 +76,7 @@ export function ArmForm({ m, onChange, voltsPerDeg, onVoltsPerDeg }: { m: ArmMec
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('手臂與負載', 'Arm and load')}</h3>
+        <h2 className="h3">{t('手臂與負載', 'Arm and load')}</h2>
         <div className="fields">
           <NumberField label={t('手臂質量（不含負載）', 'Arm mass (without load)')} value={m.armMass} onChange={(v) => set('armMass', v)} unit="kg" min={0} hint={t('一定要秤：包含轉軸以外會轉的所有東西', 'Must be weighed: everything that rotates except the pivot shaft')} />
           <NumberField label={t('手臂長度（轉軸到末端）', 'Arm length (pivot to tip)')} value={m.armLength} onChange={(v) => set('armLength', v)} unit="m" min={0.01} />
@@ -94,7 +94,7 @@ export function ArmForm({ m, onChange, voltsPerDeg, onVoltsPerDeg }: { m: ArmMec
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('角度範圍（0° = 水平，往上為正）', 'Angle range (0° = horizontal, up is positive)')}</h3>
+        <h2 className="h3">{t('角度範圍（0° = 水平，往上為正）', 'Angle range (0° = horizontal, up is positive)')}</h2>
         <div className="fields">
           <NumberField
             label={t('最小角度（收起）', 'Min angle (stowed)')}
@@ -120,7 +120,7 @@ export function ArmForm({ m, onChange, voltsPerDeg, onVoltsPerDeg }: { m: ArmMec
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('回授起始值', 'Starting feedback')}</h3>
+        <h2 className="h3">{t('回授起始值', 'Starting feedback')}</h2>
         <div className="fields">
           <NumberField label={t('誤差 1 度時要給幾伏特', 'Volts per 1° of error')} value={voltsPerDeg} onChange={onVoltsPerDeg} unit="V / °" min={0} max={12} step={0.05} hint={t('先從 0.2–0.5 V/° 開始', 'Start at 0.2–0.5 V/°')} />
         </div>

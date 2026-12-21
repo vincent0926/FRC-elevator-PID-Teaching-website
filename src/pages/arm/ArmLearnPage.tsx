@@ -321,7 +321,7 @@ export function ArmLearnPage() {
         </summary>
         <div className="body">
           <div className="goal lgoal">{t('學習目標：認出手臂特有的錯誤，看到日誌能想到是哪一個。', 'Goal: recognize mistakes specific to arms, and think of the right one when you see a log.')}</div>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x">
             <table className="tbl">
               <thead>
                 <tr>

@@ -59,7 +59,7 @@ export function SysIdCompare() {
 
       {filled && (
         <>
-          <div style={{ overflowX: 'auto', marginTop: 12 }}>
+          <div className="scroll-x" style={{ marginTop: 12 }}>
             <table className="tbl">
               <thead>
                 <tr>

@@ -28,26 +28,32 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: '電梯調參工作站｜FRC 9427',
-        short_name: '電梯調參',
+        name: '機構調參工作站｜FRC 9427',
+        short_name: '機構調參',
         lang: 'zh-Hant',
         start_url: './',
         display: 'standalone',
         background_color: '#E8ECF0',
         theme_color: '#2A3441',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,jpg}'],
         // version.json 永遠走網路，才比得出新版本；網址是檔案（有副檔名，例如介紹影片 intro.mp4）也不能換成網站首頁（決策 154）
         navigateFallbackDenylist: [/version\.json$/, /\/[^/?]+\.[^/?]+(\?.*)?$/],
+        // Noto Sans TC 切成一百多個小檔、好幾種粗細：快取數量太少的話，離線時同一段字會混到別的字體
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
             handler: 'CacheFirst',
-            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+            options: { cacheName: 'fonts', expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 365 } },
           },
         ],
       },
