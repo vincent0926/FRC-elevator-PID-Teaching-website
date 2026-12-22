@@ -270,8 +270,13 @@ export function simEnd(plan: ShotPlan): number {
 /**
  * targets：每一發各自的目標轉速 rad/s（邊移動邊射時每一發的距離不同）。
  * 第一發前用 targets[0]，第 s 發離開輪子後換成 targets[s + 1]。沒給就全部用 plan.target。
+ * loopPeriod：控制器多久算一次 s（預設 TalonFX 1 kHz；在 roboRIO 上跑是 0.02），中間輸出保持不變。
  */
-export function simulateFlywheel(mech: FlywheelMechanism, gains: FlywheelGains, knobs: FlywheelKnobs, plan: ShotPlan, targets?: number[]): FlywheelSimResult {
+export function simulateFlywheel(mech: FlywheelMechanism, gains: FlywheelGains, knobs: FlywheelKnobs, plan: ShotPlan, targets?: number[], loopPeriod = CONTROL_DT): FlywheelSimResult {
+  const every = Math.max(1, Math.round(loopPeriod / CONTROL_DT))
+  let ff = 0
+  let fb = 0
+  let raw = 0
   const mot = motorModel(mech.motor)
   const J = flywheelInertia(mech)
   const G = mech.gearRatio
@@ -317,13 +322,15 @@ export function simulateFlywheel(mech: FlywheelMechanism, gains: FlywheelGains, 
         aRef = ref < target ? plan.accel : 0
       } else ref = target
     } else ref = target
-    const err = ref - w
-    integ += err * CONTROL_DT
-    const deriv = k === 0 ? 0 : (err - prevErr) / CONTROL_DT
-    prevErr = err
-    const ff = gains.kS * Math.sign(ref) + gains.kV * ref + gains.kA * aRef
-    const fb = gains.kP * err + gains.kI * integ + gains.kD * deriv
-    const raw = ff + fb
+    if (k % every === 0) {
+      const err = ref - w
+      integ += err * every * CONTROL_DT
+      const deriv = k === 0 ? 0 : (err - prevErr) / (every * CONTROL_DT)
+      prevErr = err
+      ff = gains.kS * Math.sign(ref) + gains.kV * ref + gains.kA * aRef
+      fb = gains.kP * err + gains.kI * integ + gains.kD * deriv
+      raw = ff + fb
+    }
     const u = Math.min(12, Math.max(minU, raw))
 
     // 球的扭矩：接觸的 30 ms 內平均分配

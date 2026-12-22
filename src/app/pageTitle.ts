@@ -1,6 +1,10 @@
 import { t } from '../core/lang'
 import type { PageId, Track } from './store'
 
+/** 射球飛輪有的樓層（沒有總覽和使用說明）；停在其他樓層就顯示 1F */
+export const FLYWHEEL_PAGES: PageId[] = ['learn', 'sim', 'tune', 'calc', 'lessons']
+export const visiblePage = (track: Track | null, page: PageId): PageId => (track === 'flywheel' && !FLYWHEEL_PAGES.includes(page) ? 'calc' : page)
+
 /** 分頁標題：同時開好幾個分頁、看瀏覽記錄時分得出是哪個機構的哪一層 */
 export function pageTitle(track: Track | null, page: PageId): string {
   const site = t('機構調參工作站｜FRC 9427', 'Mechanism Tuning Station | FRC 9427')

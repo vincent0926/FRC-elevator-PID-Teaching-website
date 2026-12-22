@@ -5,6 +5,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { COURSE_URL, courseChapterUrl } from '../core/deepLink'
 import { t } from '../core/lang'
 import { PALETTES, loadPalette, setPalette, type Palette } from './palette'
+import { FLYWHEEL_PAGES, visiblePage } from './pageTitle'
 import { SiteFooter } from './SiteFooter'
 import { useScrollFocus } from './useScrollFocus'
 
@@ -18,9 +19,6 @@ const FLOORS: { id: PageId; lv: string; name: string; short: string }[] = [
   { id: 'calc', lv: '1F', name: t('計算參數', 'Calculate gains'), short: t('計算', 'Calc') },
   { id: 'home', lv: 'G', name: t('總覽', 'Overview'), short: t('總覽', 'Home') },
 ]
-
-/** 射球飛輪有的樓層（教學關卡不是樓層，另外放） */
-const FLYWHEEL_PAGES: PageId[] = ['sim', 'calc', 'lessons']
 
 type Theme = 'light' | 'dark' | null
 
@@ -55,10 +53,10 @@ function isDark(t: Theme) {
 export function Shell({ children }: { children: ReactNode }) {
   const { page: storePage, go, track, setTrack, courseChapter, pendingSection, clearPendingSection } = useStore()
   const trackName = track === 'arm' ? t('手臂', 'Arm') : track === 'flywheel' ? t('射球飛輪', 'Flywheel shooter') : t('電梯', 'Elevator')
-  // 射球飛輪只有 1F 計算、3F 模擬和教學關卡，其他樓層和使用說明都不顯示
+  // 射球飛輪沒有總覽和使用說明
   const flywheel = track === 'flywheel'
   const floors = flywheel ? FLOORS.filter((f) => FLYWHEEL_PAGES.includes(f.id)) : FLOORS
-  const page = flywheel && !FLYWHEEL_PAGES.includes(storePage) ? 'calc' : storePage
+  const page = visiblePage(track, storePage)
   const main = useRef<HTMLElement>(null)
   useScrollFocus(main)
   const [theme, setTheme] = useState<Theme>(() => loadJson<Theme>('theme', null))
