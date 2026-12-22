@@ -112,3 +112,46 @@ describe('兩種轉速法', () => {
     expect('error' in twoSpeedKsKv(30, 1, 50, 6)).toBe(true)
   })
 })
+
+describe('射球飛輪 2F：嚴重程度不固定（合成資料，不是實機）', () => {
+  const run = (mech: FlywheelMechanism, gains: typeof theory, friction = 0.2, speed = 0.5) => {
+    const ff = computeFlywheelFeedforward(mech)
+    const sim = simulateTuningRun({ mech, gains, knobs: { ...DEFAULT_KNOBS, friction }, target: ff.freeSpeed * speed, ballMass: 0.235 })
+    const log = flywheelLogFromSim(sim, mech.motorCount)
+    const est = estimateFlywheelGains(log, theoryGains(ff))!.gains
+    return { sim, d: diagnoseFlywheel(log, est, { statorLimit: LIMIT }) }
+  }
+  const good = (mech: FlywheelMechanism) => {
+    const th = theoryGains(computeFlywheelFeedforward(mech))
+    return { ...th, kS: 0.2, kP: Math.max(th.kP, th.kA / 0.015 - th.kV) }
+  }
+  for (const [name, mech] of Object.entries(MECHS)) {
+    const g = good(mech)
+    it(`${name}・kV 差 10～40%：找得到，建議值跟真的差 3% 以內`, () => {
+      for (const k of [0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3]) {
+        const p = run(mech, { ...g, kV: g.kV * k }).d.primary
+        expect(p?.key, `kV × ${k}`).toBe('kV')
+        expect(p!.change!.to / g.kV, `kV × ${k}`).toBeCloseTo(1, 1)
+        expect(Math.abs(p!.change!.to / g.kV - 1)).toBeLessThan(0.03)
+      }
+    })
+    it(`${name}・kS 差 0.15 V 以上：找得到，建議值跟真的差 0.05 V 以內`, () => {
+      for (const [kS, fr] of [[0, 0.2], [0, 0.4], [0.1, 0.5], [0, 0.65], [0.5, 0.2]]) {
+        const p = run(mech, { ...g, kS }, fr).d.primary
+        expect(p?.key, `kS ${kS}／摩擦 ${fr}`).toBe('kS')
+        expect(Math.abs(p!.change!.to - fr)).toBeLessThan(0.05)
+      }
+    })
+    it(`${name}・kI 越大衝過頭越多：都找得到，量到的跟模擬真的衝過量一樣`, () => {
+      for (const kI of [1, 1.5, 2, 3, 4, 6, 10]) {
+        const { sim, d } = run(mech, { ...g, kI: kI / TAU })
+        const real = Math.max(...sim.vel.slice(0, Math.round(sim.shotTimes[0] * 1000))) - sim.ref[0]
+        expect(d.primary?.key, `kI ${kI}`).toBe('kI')
+        expect(Math.abs(d.plateaus[0].overshoot / real - 1), `kI ${kI}`).toBeLessThan(0.1)
+      }
+    })
+    it(`${name}・目標超過做得到的轉速都說是飽和`, () => {
+      for (const sp of [1, 1.05, 1.2]) expect(run(mech, g, 0.2, sp).d.primary?.key, `${sp}`).toBe('limit')
+    })
+  }
+})

@@ -142,3 +142,30 @@ export function savitzkyGolayDerivative(t: Float64Array, y: Float64Array, window
   }
   return out
 }
+
+/**
+ * 跟 savitzkyGolayDerivative 同一個視窗的平滑：微分出來的加速度等於真正的加速度用這組權重平均。
+ * 迴歸「電壓 = kS·sgn + kG + kV·v + kA·a」時每一欄都要先過這個，兩邊才對得起來；
+ * 只有加速度平滑、電壓用瞬間值，kA 會固定偏高一成左右。視窗裡有一格不能用（use = 0）就是 NaN。
+ */
+export function savitzkyGolayMatch(t: Float64Array, y: ArrayLike<number>, windowSec: number, use?: Uint8Array): Float64Array {
+  const n = t.length
+  const out = new Float64Array(n).fill(NaN)
+  if (n < 5) return out
+  const dt = (t[n - 1] - t[0]) / (n - 1)
+  const half = Math.max(2, Math.round(windowSec / dt / 2))
+  let denom = 0
+  for (let k = -half; k <= half; k++) denom += k * k
+  // Σ k·v[k] 改寫成每一小段 (v[m] − v[m−1]) 的加權和，權重 c[m] = Σ_{k ≥ m} k
+  const c: number[] = []
+  for (let m = half, sum = 0; m > -half; m--) c[m + half] = sum += m
+  for (let i = half; i < n - half; i++) {
+    let s = 0
+    for (let m = -half; m <= half; m++) {
+      if (use && !use[i + m]) s = NaN
+      if (m > -half) s += (c[m + half] * (y[i + m - 1] + y[i + m])) / 2
+    }
+    out[i] = s / denom
+  }
+  return out
+}

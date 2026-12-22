@@ -13,6 +13,10 @@ describe('closedLoopFilter', () => {
     expect(y[n - 1]).toBeCloseTo(0.3, 3)
   })
 
+  it('慣量很小（kA 接近 0）也不會發散，穩態一樣補 Δ', () => {
+    for (const kA of [0.0005, 0.0001, -0.001]) expect(closedLoopFilter(t, new Float64Array(n).fill(0.3), { kA, kV: 2, kP: 17, kD: 0.01 })[n - 1]).toBeCloseTo(0.3, 3)
+  })
+
   it('加減速時會落後（一開始回授還沒跟上）', () => {
     const y = closedLoopFilter(t, new Float64Array(n).fill(1), g)
     expect(y[1]).toBeLessThan(0.5)

@@ -10,8 +10,9 @@ import { t } from '../lang'
  * 用 encoder 的換算係數讓位置單位是「機構轉幾圈」、速度單位是「機構每秒轉幾圈（rps）」，
  * 這樣增益的數值就是 Phoenix 6 轉數制那一組（kV V/rps、kA V/(rps/s)、kP V/rot）。
  *
- * 兩個要上機確認的地方（沒有真機可以測，文件也沒寫死）：
+ * 要上機確認的地方（單位照 REV 文件，沒有真機測過）：
  * - kS、kV、kA、kG、kCos 是伏特；SPARK 的 P、I、D 輸出是工作週期（-1～1），所以除以 NOMINAL_VOLTS（12 V）。
+ * - kI 的單位是工作週期/(圈·ms)、kD 是工作週期·ms/圈（REV 文件 closed-loop/units），所以 kI 再除以 1000、kD 乘以 1000。
  * - 速度單位照 encoder 的 velocityConversionFactor，所以 MAXMotion 的巡航速度、加速度也是 rps、rps/s。
  */
 
@@ -58,6 +59,8 @@ public final class ElevatorRevConfig {
   public static final double METERS_PER_ROTATION = ${jd(c.metersPerRotation)};
   /** ${t('SPARK 的 P、I、D 輸出是工作週期（-1～1），增益用這個電壓換算；前饋（kS、kV、kA、kG）本來就是伏特', 'SPARK’s P, I, D output is duty cycle (-1 to 1), so gains are divided by this voltage; the feedforward terms (kS, kV, kA, kG) are already volts')} */
   public static final double NOMINAL_VOLTS = ${jd(NOMINAL_VOLTS)};
+  /** ${t('SPARK 的 kI、kD 用毫秒算（REV 單位表），所以 kI 除以 1000、kD 乘以 1000', 'SPARK kI and kD are per millisecond (REV units table), so kI is divided by 1000 and kD multiplied by 1000')} */
+  public static final double MS_PER_SECOND = 1000.0;
 
   /** ${t(`MAXMotion 巡航速度（rps）＝ ${jd(ps.motionMagic.cruiseVelocity)} m/s`, `MAXMotion cruise velocity (rps) = ${jd(ps.motionMagic.cruiseVelocity)} m/s`)} */
   public static final double CRUISE_VELOCITY = ${jd(c.cruiseVelocity)};
@@ -81,8 +84,8 @@ ${
     config.closedLoop
         .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
         .p(${jd(g.kP)} / NOMINAL_VOLTS)
-        .i(${jd(g.kI)} / NOMINAL_VOLTS)
-        .d(${jd(g.kD)} / NOMINAL_VOLTS);
+        .i(${jd(g.kI)} / NOMINAL_VOLTS / MS_PER_SECOND)
+        .d(${jd(g.kD)} / NOMINAL_VOLTS * MS_PER_SECOND);
     config.closedLoop.feedForward
         .kS(${jd(g.kS)})
         .kV(${jd(g.kV)})
@@ -126,6 +129,8 @@ public final class ArmRevConfig {
   public static final double MAX_ANGLE_DEG = ${deg(m.maxAngle)};
   /** ${t('SPARK 的 P、I、D 輸出是工作週期（-1～1），增益用這個電壓換算；前饋本來就是伏特', 'SPARK’s P, I, D output is duty cycle (-1 to 1), so gains are divided by this voltage; the feedforward is already volts')} */
   public static final double NOMINAL_VOLTS = ${jd(NOMINAL_VOLTS)};
+  /** ${t('SPARK 的 kI、kD 用毫秒算（REV 單位表），所以 kI 除以 1000、kD 乘以 1000', 'SPARK kI and kD are per millisecond (REV units table), so kI is divided by 1000 and kD multiplied by 1000')} */
+  public static final double MS_PER_SECOND = 1000.0;
 
   /** ${t(`MAXMotion 巡航速度（手臂 rps）＝ ${jd((ps.motionMagic.cruiseVelocity * 180) / Math.PI)} °/s`, `MAXMotion cruise velocity (arm rps) = ${jd((ps.motionMagic.cruiseVelocity * 180) / Math.PI)} °/s`)} */
   public static final double CRUISE_VELOCITY = ${jd(c.cruiseVelocity)};
@@ -141,8 +146,8 @@ public final class ArmRevConfig {
     config.closedLoop
         .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
         .p(${jd(g.kP)} / NOMINAL_VOLTS)
-        .i(${jd(g.kI)} / NOMINAL_VOLTS)
-        .d(${jd(g.kD)} / NOMINAL_VOLTS);
+        .i(${jd(g.kI)} / NOMINAL_VOLTS / MS_PER_SECOND)
+        .d(${jd(g.kD)} / NOMINAL_VOLTS * MS_PER_SECOND);
     // ${t('手臂用 kCos，不是 kG；kCosRatio = 1：上面的換算係數讓感測器讀到的就是手臂轉幾圈', 'Arms use kCos, not kG; kCosRatio = 1 because the conversion factor above already makes the sensor read arm rotations')}
     config.closedLoop.feedForward
         .kS(${jd(g.kS)})
@@ -172,7 +177,7 @@ export function revFlywheelJava(g: FlywheelGains, mech: FlywheelMechanism, knobs
     t('// 射球飛輪（REV SPARK，REVLib 2026）：速度單位是飛輪的 rps', '// Flywheel shooter (REV SPARK, REVLib 2026): velocity is in flywheel rps'),
     'SparkMaxConfig config = new SparkMaxConfig();',
     `config.encoder.velocityConversionFactor(1.0 / ${jd(mech.gearRatio)} / 60.0); // ${t('馬達 RPM → 飛輪 rps', 'motor RPM → flywheel rps')}`,
-    `config.closedLoop.p(${jd(r.kP)} / ${jd(NOMINAL_VOLTS)}).i(${jd(r.kI)} / ${jd(NOMINAL_VOLTS)}).d(${jd(r.kD)} / ${jd(NOMINAL_VOLTS)}); // ${t('V 除以 12 = SPARK 的工作週期增益', 'V divided by 12 = the SPARK duty-cycle gain')}`,
+    `config.closedLoop.p(${jd(r.kP)} / ${jd(NOMINAL_VOLTS)}).i(${jd(r.kI)} / ${jd(NOMINAL_VOLTS)} / 1000.0).d(${jd(r.kD)} / ${jd(NOMINAL_VOLTS)} * 1000.0); // ${t('V 除以 12 = SPARK 的工作週期增益；kI、kD 用毫秒算，所以再除、乘 1000', 'V divided by 12 = the SPARK duty-cycle gain; kI and kD are per millisecond, hence the extra ÷ and × 1000')}`,
     'config.closedLoop.feedForward',
     `    .kS(${jd(r.kS)}) // V`,
     `    .kV(${jd(r.kV)}) // V/rps`,

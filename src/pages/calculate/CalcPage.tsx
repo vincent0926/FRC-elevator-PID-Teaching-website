@@ -75,21 +75,19 @@ export function CalcPage() {
               kS: ff.kS > 0 ? t('你量到的值（機構資料最下面）', 'Your measured value (bottom of the mechanism data)') : t('公式算不出，一定要上機量', 'Can’t be calculated; you must measure it on the robot'),
               kI: t('預設 0，穩態誤差交給 kG', 'Default 0; kG handles steady-state error'),
               kD: t('到位後振盪時再加', 'Add it if it oscillates after arriving'),
-              cruise: t(`上限 ${f(ff.maxVelocity, 2)} 的 75%${ff.frictionIncluded ? '（已扣 kS）' : '（沒扣摩擦，實際會更低）'}`, `75% of the ${f(ff.maxVelocity, 2)} limit${ff.frictionIncluded ? ' (kS subtracted)' : ' (friction not subtracted; real limit is lower)'}`),
-              accel: t(`上限 ${f(ff.maxAccelUp, 1)} 的 75%${ff.frictionIncluded ? '（已扣 kS）' : '（沒扣摩擦）'}`, `75% of the ${f(ff.maxAccelUp, 1)} limit${ff.frictionIncluded ? ' (kS subtracted)' : ' (friction not subtracted)'}`),
+              cruise: !(ff.maxVelocity > 0) ? t('動不了，0.1 只是佔位，不要用', 'can’t move; 0.1 is a placeholder, don’t use it') : t(`上限 ${f(ff.maxVelocity, 2)} 的 75%${ff.frictionIncluded ? '（已扣 kS）' : '（沒扣摩擦，實際會更低）'}`, `75% of the ${f(ff.maxVelocity, 2)} limit${ff.frictionIncluded ? ' (kS subtracted)' : ' (friction not subtracted; real limit is lower)'}`),
+              accel: !(ff.maxAccelUp > 0) ? t('往上加速不起來，0.1 只是佔位，不要用', 'can’t accelerate up; 0.1 is a placeholder, don’t use it') : t(`上限 ${f(ff.maxAccelUp, 1)} 的 75%${ff.frictionIncluded ? '（已扣 kS）' : '（沒扣摩擦）'}`, `75% of the ${f(ff.maxAccelUp, 1)} limit${ff.frictionIncluded ? ' (kS subtracted)' : ' (friction not subtracted)'}`),
             }}
           />
-          {ff.warnings.length ? (
-            ff.warnings.map((w) => (
-              <div key={w} className="warn">
-                {w}
-              </div>
-            ))
-          ) : (
-            <div className="ok">
-              {t(`等效質量：重力 ${f(ff.mass.gravity, 1)} kg、慣性 ${f(ff.mass.inertia, 1)} kg。沒有發現問題。`, `Equivalent mass: gravity ${f(ff.mass.gravity, 1)} kg, inertia ${f(ff.mass.inertia, 1)} kg. No problems found.`)}
+          {ff.warnings.map((w) => (
+            <div key={w} className="warn">
+              {w}
             </div>
-          )}
+          ))}
+          <div className={ff.warnings.length ? 'note' : 'ok'}>
+            {t(`等效質量：重力 ${f(ff.mass.gravity, 1)} kg、慣性 ${f(ff.mass.inertia, 1)} kg。`, `Equivalent mass: gravity ${f(ff.mass.gravity, 1)} kg, inertia ${f(ff.mass.inertia, 1)} kg. `)}
+            {!ff.warnings.length && t('沒有發現問題。', 'No problems found.')}
+          </div>
           <div className="row" style={{ marginTop: 16 }}>
             <button className="btn primary" type="button" onClick={() => toSim(false)}>
               {t('送到模擬', 'Send to sim')}

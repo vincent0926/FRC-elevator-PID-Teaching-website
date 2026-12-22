@@ -122,9 +122,11 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
   }
 
   const showResult = expert || solved
+  // 日誌分不出是 kS 還是 kV 時，兩個都算對
+  const isRight = (g: Guess | null) => g === answer || (!!g && g !== 'none' && !!diag.primary?.alsoAccept?.includes(g))
   const submit = () => {
     if (!guess) return
-    if (guess === answer) {
+    if (isRight(guess)) {
       setSolved(true)
       if (diag.primary) onHighlight(diag.primary.spans)
     } else {
@@ -258,8 +260,8 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
 
         {showResult && (
           <div aria-live="polite">
-            {!expert && solved && guess === answer && <div className="ok">{t('答對了。對照一下下面的數字，跟你寫的理由一樣嗎？', 'Correct. Compare with the numbers below: do they match your reason?')}</div>}
-            {!expert && solved && guess !== answer && <div className="note">{t(`答案是「${answer === 'none' ? '沒有問題' : ISSUE_LABEL[answer]}」。讀一下下面的根據，下次試著自己找。`, `The answer is “${answer === 'none' ? 'No problem' : ISSUE_LABEL[answer]}”. Read the evidence below and try to find it yourself next time.`)}</div>}
+            {!expert && solved && isRight(guess) && <div className="ok">{t('答對了。對照一下下面的數字，跟你寫的理由一樣嗎？', 'Correct. Compare with the numbers below: do they match your reason?')}</div>}
+            {!expert && solved && !isRight(guess) && <div className="note">{t(`答案是「${answer === 'none' ? '沒有問題' : ISSUE_LABEL[answer]}」。讀一下下面的根據，下次試著自己找。`, `The answer is “${answer === 'none' ? 'No problem' : ISSUE_LABEL[answer]}”. Read the evidence below and try to find it yourself next time.`)}</div>}
             {diag.primary ? <IssueCard issue={diag.primary} kind={kind} primary /> : <div className="ok">{t('前饋和 PID 都沒有明顯問題：回授輸出很小，到位時間與超越量都在容許範圍內。', 'No obvious feedforward or PID problem: feedback output is small, and settling time and overshoot are within limits.')}</div>}
             {expert && diag.issues.length > 1 && (
               <details style={{ marginTop: 10 }}>

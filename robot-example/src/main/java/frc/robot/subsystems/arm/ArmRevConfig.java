@@ -18,6 +18,8 @@ public final class ArmRevConfig {
   public static final double MAX_ANGLE_DEG = 110.0;
   /** SPARK 的 P、I、D 輸出是工作週期（-1～1），增益用這個電壓換算；前饋本來就是伏特 */
   public static final double NOMINAL_VOLTS = 12.0;
+  /** SPARK 的 kI、kD 用毫秒算（REV 單位表），所以 kI 除以 1000、kD 乘以 1000 */
+  public static final double MS_PER_SECOND = 1000.0;
 
   /** MAXMotion 巡航速度（手臂 rps）＝ 395.985 °/s */
   public static final double CRUISE_VELOCITY = 1.09996;
@@ -33,8 +35,8 @@ public final class ArmRevConfig {
     config.closedLoop
         .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
         .p(108.0 / NOMINAL_VOLTS)
-        .i(0.0 / NOMINAL_VOLTS)
-        .d(0.0 / NOMINAL_VOLTS);
+        .i(0.0 / NOMINAL_VOLTS / MS_PER_SECOND)
+        .d(0.0 / NOMINAL_VOLTS * MS_PER_SECOND);
     // 手臂用 kCos，不是 kG；kCosRatio = 1：上面的換算係數讓感測器讀到的就是手臂轉幾圈
     config.closedLoop.feedForward
         .kS(0.0)

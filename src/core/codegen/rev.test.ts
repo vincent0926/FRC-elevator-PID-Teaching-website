@@ -5,6 +5,7 @@ import type { ParameterSet } from '../../schema/parameterSet'
 import { DEFAULT_MECHANISM } from '../../schema/parameterSet'
 import { convert, convertArm, jd } from './index'
 import { NOMINAL_VOLTS, revArmJava, revElevatorJava, revFlywheelJava } from './rev'
+import { DEFAULT_FLYWHEEL, DEFAULT_KNOBS, DEFAULT_PLAN } from '../flywheel/flywheel'
 
 const NOW = new Date('2026-10-25T00:00:00Z')
 const armFf = computeArmFeedforward(DEFAULT_ARM)
@@ -67,6 +68,23 @@ describe('REV SPARK 輸出', () => {
   it('P、I、D 除以 12（工作週期），不是直接貼伏特', () => {
     expect(NOMINAL_VOLTS).toBe(12)
     expect(revElevatorJava(elevator(), NOW)).toContain('NOMINAL_VOLTS = 12.0')
+  })
+
+  it('kI、kD 換成毫秒：SPARK 算出來的電壓跟 1 kHz 的 SI 控制器一樣', () => {
+    const num = (java: string, k: 'i' | 'd') => {
+      const e = new RegExp(`\\.${k}\\(([^)]*)\\)`).exec(java)![1].replace(/NOMINAL_VOLTS/g, '12').replace(/MS_PER_SECOND/g, '1000')
+      return e.split(/\s+/).reduce((acc, tok, n, all) => (n === 0 ? Number(tok) : all[n - 1] === '/' ? acc / Number(tok) : all[n - 1] === '*' ? acc * Number(tok) : acc), 0)
+    }
+    const ps = elevator()
+    const p = { ...ps, feedback: { ...ps.feedback, kI: 2, kD: 0.6 } }
+    const g = convert(p).slot0
+    const java = revElevatorJava(p, NOW)
+    // 誤差 0.1 圈持續 500 ms；誤差每 1 ms 變 0.001 圈（1 rps）
+    expect(num(java, 'i') * 0.1 * 500 * 12).toBeCloseTo(g.kI * 0.1 * 0.5, 6)
+    expect(num(java, 'd') * 0.001 * 12).toBeCloseTo(g.kD * 1, 6)
+    const fw = revFlywheelJava({ kS: 0, kV: 0.02, kA: 0, kP: 0.05, kI: 0.01, kD: 0.001 }, DEFAULT_FLYWHEEL, DEFAULT_KNOBS, DEFAULT_PLAN)
+    expect(num(fw, 'i') * 12 * 1000).toBeCloseTo(0.01 * 2 * Math.PI, 5)
+    expect((num(fw, 'd') * 12) / 1000).toBeCloseTo(0.001 * 2 * Math.PI, 5)
   })
 
   it('射球飛輪：有加速度限制用 MAXMotion 速度，沒有就用一般速度', () => {
