@@ -1,7 +1,7 @@
 import { makeZip, type ZipEntry } from '../../core/codegen/zip'
 import { revArmJava } from '../../core/codegen/rev'
 import type { ArmParameterSet } from '../../schema/armParameterSet'
-import { setConstant } from '../calculate/subsystemExport'
+import { setConstant, stallAmps } from '../calculate/subsystemExport'
 import { setIntConstant } from '../calculate/revSubsystemExport'
 import armJava from '../../../robot-example/src/main/java/frc/robot/subsystems/arm/Arm.java?raw'
 import ioJava from '../../../robot-example/src/main/java/frc/robot/subsystems/arm/ArmIO.java?raw'
@@ -39,6 +39,7 @@ export function armRevSubsystemFiles(ps: ArmParameterSet, now = new Date()): Arm
   let arm = armJava
   arm = setConstant(arm, 'SYSID_MIN_DEG', sysIdMinDeg)
   arm = setConstant(arm, 'SYSID_MAX_DEG', sysIdMaxDeg)
+  arm = setConstant(arm, 'STALL_CURRENT_AMPS', stallAmps(m.statorCurrentLimit))
   // REV 版沒有 ArmGains（Phoenix 的型別）：範圍常數改讀 ArmRevConfig
   arm = arm.replaceAll('ArmGains', 'ArmRevConfig')
 
@@ -50,7 +51,7 @@ export function armRevSubsystemFiles(ps: ArmParameterSet, now = new Date()): Arm
 
 把 \`src/\` 整個複製到機器人專案（WPILib 2026、REVLib 2026、AdvantageKit）。
 
-> **這份沒有在真機上測過。** 第一次上機用很低的速度、很小的行程，確認方向和單位再放大。
+> 用 REVLib 2026 編譯過，也在 REV 的模擬器跑過，但**沒有在真機上測過。** 第一次上機用很低的速度、很小的行程，確認方向和單位再放大。
 > REVLib 版本不同方法名稱可能不同，以你們專案的版本為準；編譯不過就照錯誤訊息改。
 
 ## 已經填好的
@@ -67,7 +68,8 @@ ${cancoder ? '> 你在網站選了 CANcoder：SPARK 讀不到它，這份只用�
 - 手臂斷電或保護觸發時會因重力往下掉，測試時人不可以站在手臂的掃過範圍
 
 ## 跟 Phoenix 版不一樣的地方
-- SPARK 不回報 P、I、D 與前饋各是多少伏特：日誌裡 \`ClosedLoopOutputVolts\`、\`ClosedLoopFeedForwardVolts\` 一律是 0，網站 2F 靠這兩欄的診斷規則用不了
+- SPARK 不回報 P、I、D 與前饋各是多少伏特：日誌裡 \`ClosedLoopOutputVolts\`、\`ClosedLoopFeedForwardVolts\` 一律是 0，網站 2F 會改用「輸出電壓 − 目前參數算的前饋」估回授，匯入後「機器人上當時的參數」要選對
+- REVLib 模擬器把 kI、kD 當成每秒（單位表是每毫秒）：在模擬裡測 kI、kD 結果會差很多，不要拿來調參
 - 沒有 JSON 覆寫參數和 LoggedTunableNumber 即時調參；要改參數就重新產生 ArmRevConfig.java 再 commit
 
 ## 按鍵綁定範例（RobotContainer）

@@ -1,7 +1,7 @@
 import { makeZip, type ZipEntry } from '../../core/codegen/zip'
 import { revElevatorJava } from '../../core/codegen/rev'
 import type { ParameterSet } from '../../schema/parameterSet'
-import { setConstant } from './subsystemExport'
+import { homingStallAmps, setConstant, stallAmps } from './subsystemExport'
 import elevatorJava from '../../../robot-example/src/main/java/frc/robot/subsystems/elevator/Elevator.java?raw'
 import ioJava from '../../../robot-example/src/main/java/frc/robot/subsystems/elevator/ElevatorIO.java?raw'
 import ioSparkJava from '../../../robot-example/src/main/java/frc/robot/subsystems/elevator/ElevatorIOSparkMax.java?raw'
@@ -44,6 +44,8 @@ export function revSubsystemFiles(ps: ParameterSet, now = new Date()): RevSubsys
   let elevator = elevatorJava
   elevator = setConstant(elevator, 'SYSID_MIN_METERS', travel * 0.1)
   elevator = setConstant(elevator, 'SYSID_MAX_METERS', travel * 0.88)
+  elevator = setConstant(elevator, 'STALL_CURRENT_AMPS', stallAmps(m.statorCurrentLimit))
+  elevator = setConstant(elevator, 'HOMING_STALL_AMPS', homingStallAmps(m.motor, m.statorCurrentLimit))
 
   const readme = `# 電梯子系統：REV SPARK 版（由電梯調參工作站產生）
 
@@ -52,7 +54,7 @@ export function revSubsystemFiles(ps: ParameterSet, now = new Date()): RevSubsys
 
 把 \`src/\` 整個複製到機器人專案（WPILib 2026、REVLib 2026、AdvantageKit）。
 
-> **這份沒有在真機上測過。** 第一次上機用很低的速度、很小的行程，確認方向和單位再放大。
+> 用 REVLib 2026 編譯過，也在 REV 的模擬器跑過，但**沒有在真機上測過。** 第一次上機用很低的速度、很小的行程，確認方向和單位再放大。
 > REVLib 版本不同方法名稱可能不同，以你們專案的版本為準；編譯不過就照錯誤訊息改。
 
 ## 已經填好的
@@ -67,7 +69,8 @@ export function revSubsystemFiles(ps: ParameterSet, now = new Date()): RevSubsys
 - 上機前做完單元零；程式的保護不能取代 Driver Station 的 Disable 與急停
 
 ## 跟 Phoenix 版不一樣的地方
-- SPARK 不回報 P、I、D 與前饋各是多少伏特：日誌裡 \`ClosedLoopOutputVolts\`、\`ClosedLoopFeedForwardVolts\` 一律是 0，網站 2F 靠這兩欄的診斷規則用不了
+- SPARK 不回報 P、I、D 與前饋各是多少伏特：日誌裡 \`ClosedLoopOutputVolts\`、\`ClosedLoopFeedForwardVolts\` 一律是 0，網站 2F 會改用「輸出電壓 − 目前參數算的前饋」估回授，匯入後「機器人上當時的參數」要選對
+- REVLib 模擬器把 kI、kD 當成每秒（單位表是每毫秒）：在模擬裡測 kI、kD 結果會差很多，不要拿來調參
 - 摩擦不對稱時，往下的增益（ElevatorRevConfig 的 DOWN_*）沒有自動套用
 - 沒有 JSON 覆寫參數和 LoggedTunableNumber 即時調參；要改參數就重新產生 ElevatorRevConfig.java 再 commit
 

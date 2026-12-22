@@ -68,6 +68,15 @@ function percentileAbs(x: Float64Array, q: number): number {
   return v.length ? v[Math.min(v.length - 1, Math.floor(q * v.length))] : 0
 }
 
+/**
+ * 還沒下過位置目標：控制器的參考讀出來是 0、輸出也是 0，機構停在別的地方（決策 183）。
+ * 這段「目標 − 位置」不是跟隨誤差，不能拿來檢查或分析。
+ */
+export function noGoalYet(cols: AlignedLog['cols'], i: number): boolean {
+  const { reference: r, position: p, appliedVolts: u } = cols
+  return !!r && !!p && !!u && r[i] === 0 && Math.abs(u[i]) < 0.02 && Math.abs(p[i]) > 0.05
+}
+
 export function phaseIs(seg: Segments, i: number, ...ps: Phase[]): boolean {
   return ps.some((p) => seg.phase[i] === P[p])
 }
@@ -92,7 +101,7 @@ export function segment(log: AlignedLog, opt: SegmentOptions = {}): Segments {
   const dir = new Int8Array(n)
   const en = cols.enabled
   for (let i = 0; i < n; i++) {
-    if (en && en[i] !== 1) {
+    if ((en && en[i] !== 1) || noGoalYet(cols, i)) {
       raw[i] = P.off
       continue
     }

@@ -1,4 +1,5 @@
 import { t } from '../lang'
+import { timeBase } from '../log/fieldMap'
 import type { Series, WpilogEntryInfo } from '../log/reader'
 import { NUMERIC_TYPES } from '../log/wpilog'
 import { WpilogWriter } from '../log/wpilogWriter'
@@ -100,11 +101,11 @@ export interface FlywheelLog {
   cols: Partial<Record<FlywheelRole, Float64Array>>
 }
 
-/** 以實際轉速的時間為準，其他欄位用上一筆的值（AdvantageKit 只在數值改變時寫入，不能內插） */
+/** 時間軸見 timeBase，欄位用上一筆的值（AdvantageKit 只在數值改變時寫入，不能內插） */
 export function alignFlywheel(series: Map<string, Series>, map: FlywheelMapping): FlywheelLog {
   const base = map.velocity.entry ? series.get(map.velocity.entry) : undefined
   if (!base || !base.t.length) throw new Error(t('缺少轉速欄位，無法對齊', 'Missing the speed field, so the data can’t be aligned'))
-  const time = base.t
+  const time = timeBase(series, base)
   const cols: FlywheelLog['cols'] = {}
   for (const r of FLYWHEEL_ROLES) {
     const m = map[r.key]

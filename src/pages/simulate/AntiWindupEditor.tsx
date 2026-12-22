@@ -55,10 +55,10 @@ export function AntiWindupEditor({ value, onChange, kI }: { value: AntiWindup; o
       <p className="small muted" style={{ margin: '6px 0 0' }}>
         {t(
           <>
-          這是模擬器的教學選項。機器人程式裡：WPILib PIDController 用 setIZone()、setIntegratorRange()；馬達控制器內建的積分怎麼處理，以 CTRE／REV 官方文件為準。
+          這是模擬器的教學選項。機器人程式裡：WPILib PIDController 用 setIZone()、setIntegratorRange()；TalonFX（Phoenix 6）會自動防積分飽和，不用設，最接近上面的「飽和時停止積分」；SPARK（REVLib）不會自動防，要自己設 iZone、iMaxAccum。
           </>,
           <>
-            This is a teaching option in the simulator. In robot code, WPILib PIDController uses setIZone() and setIntegratorRange(); for how the motor controller’s built-in integral is handled, follow the official CTRE / REV docs.
+            This is a teaching option in the simulator. In robot code, WPILib PIDController uses setIZone() and setIntegratorRange(); a TalonFX (Phoenix 6) prevents windup automatically with nothing to set, closest to “Stop integrating when saturated” above; a SPARK (REVLib) doesn’t, so set iZone and iMaxAccum yourself.
           </>,
         )}
       </p>

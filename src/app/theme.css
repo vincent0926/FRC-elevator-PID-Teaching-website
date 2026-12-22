@@ -659,7 +659,7 @@ select.track-btn { padding-right: 24px; background-image: linear-gradient(45deg,
 .palette-select option { background: var(--panel); color: var(--ink) }
 .shaft-foot .palette-select { margin-left: auto; width: 86px; padding-left: 8px; padding-right: 20px; background-image: linear-gradient(45deg, transparent 50%, var(--shaft-ink-2) 50%), linear-gradient(135deg, var(--shaft-ink-2) 50%, transparent 50%); background-position: calc(100% - 12px) 55%, calc(100% - 8px) 55%; background-size: 4px 4px; background-repeat: no-repeat }
 /* 回課程網站：側欄一行、主內容上方一行（手機看不到側欄時也找得到） */
-.course-link { display: block; margin: 0 20px 12px; font-size: 12.5px; color: var(--shaft-ink-2); text-decoration: none }
+.course-link { display: block; margin: 0 20px 6px; padding: 4px 0; font-size: 12.5px; color: var(--shaft-ink-2); text-decoration: none }
 .course-link:hover { color: var(--shaft-ink); text-decoration: underline }
 /* 每一頁最下面：回報問題、匿名使用統計（決策 159、160） */
 .site-foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px }

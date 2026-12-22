@@ -76,4 +76,17 @@ describe('runDataChecks', () => {
     const rep = runDataChecks({ ...log, t }, { statorCurrentLimit: 60 })
     expect(rep.items.find((i) => i.key === 'dropout')!.status).not.toBe('pass')
   })
+
+  it('Enable 但還沒下目標（參考、輸出都是 0）不算跟隨誤差（決策 183）', () => {
+    const log = simLog()
+    const pos = log.cols.position!.map((v) => v + 0.5)
+    const ref = log.cols.reference!.map((v) => v + 0.5)
+    const u = Float64Array.from(log.cols.appliedVolts!)
+    for (let i = 0; i < 30; i++) ref[i] = u[i] = 0
+    const get = (l: AlignedLog) => runDataChecks(l, { statorCurrentLimit: 60 }).items.find((i) => i.key === 'following')!.status
+    expect(get({ ...log, cols: { ...log.cols, position: pos, reference: ref, appliedVolts: u } })).toBe('pass')
+    // 有出力就是真的沒跟上
+    u[10] = 4
+    expect(get({ ...log, cols: { ...log.cols, position: pos, reference: ref, appliedVolts: u } })).toBe('fail')
+  })
 })

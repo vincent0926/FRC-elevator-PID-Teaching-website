@@ -43,7 +43,7 @@ public final class ElevatorRevConfig {
     config.closedLoop.maxMotion
         .cruiseVelocity(CRUISE_VELOCITY)
         .maxAcceleration(ACCELERATION)
-        .allowedProfileError(0.002 / METERS_PER_ROTATION); // 到位誤差 2 mm
+        .allowedProfileError(0.15 / METERS_PER_ROTATION); // 偏離軌跡超過 15 cm 才重新產生軌跡（不是到位誤差）；設太小軌跡會一直重來，電梯會抖
     return config;
   }
 

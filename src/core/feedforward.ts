@@ -90,7 +90,7 @@ export function computeFeedforward(m: ElevatorMechanism): FeedforwardResult {
   if (!(maxVelocity > 0)) warnings.push(kS > 0 ? t('計算用電壓扣掉 kG 和 kS 後沒有剩，電梯動不了。', 'Nothing is left of the calculation voltage after kG and kS, so the elevator can’t move.') : t('計算用電壓扣掉 kG 後沒有剩，電梯動不了。', 'Nothing is left of the calculation voltage after kG, so the elevator can’t move.'))
   if (!(accelByCurrent > 0)) warnings.push(t('電流限制給的力撐不住電梯（加上摩擦），往上加速不起來：提高 Stator 電流限制或加大齒比。', 'The current limit’s force can’t hold the elevator (plus friction), so it can’t accelerate upward: raise the stator current limit or the gear ratio.'))
   if (!(accelByVoltage > 0)) warnings.push(t('計算用電壓扣掉 kG 和 kS 後沒有剩，往上加速不起來：這是電壓不夠，不是電流限制。', 'Nothing is left of the calculation voltage after kG and kS, so it can’t accelerate upward: this is not enough voltage, not the current limit.'))
-  if (m.motor === 'neo') warnings.push(t('NEO 屬於 REV，第一版只支援 Phoenix 6 輸出，數字可以參考但不能產生程式碼。', 'NEO is a REV motor; the first version only outputs Phoenix 6, so the numbers are for reference and can’t generate code.'))
+  if (m.motor === 'neo') warnings.push(t('NEO 要接 SPARK，不能用 Phoenix 6 的程式碼：請用這一頁下面的「REV SPARK 設定」。', 'A NEO runs on a SPARK, so Phoenix 6 code won’t work: use “REV SPARK config” further down this page.'))
 
   return {
     kG,

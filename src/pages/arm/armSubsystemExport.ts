@@ -1,7 +1,7 @@
 import { renderArmGains, toArmRobotConfig } from '../../core/codegen/arm'
 import { makeZip, type ZipEntry } from '../../core/codegen/zip'
 import type { ArmParameterSet } from '../../schema/armParameterSet'
-import { setConstant } from '../calculate/subsystemExport'
+import { setConstant, stallAmps } from '../calculate/subsystemExport'
 import armJava from '../../../robot-example/src/main/java/frc/robot/subsystems/arm/Arm.java?raw'
 import gainsLoaderJava from '../../../robot-example/src/main/java/frc/robot/subsystems/arm/ArmGainsLoader.java?raw'
 import ioJava from '../../../robot-example/src/main/java/frc/robot/subsystems/arm/ArmIO.java?raw'
@@ -41,6 +41,7 @@ export function armSubsystemFiles(ps: ArmParameterSet, now = new Date()): ArmSub
   let arm = armJava
   arm = setConstant(arm, 'SYSID_MIN_DEG', sysIdMinDeg)
   arm = setConstant(arm, 'SYSID_MAX_DEG', sysIdMaxDeg)
+  arm = setConstant(arm, 'STALL_CURRENT_AMPS', stallAmps(m.statorCurrentLimit))
 
   const mid = r1(Math.min(maxDeg - 10, Math.max(minDeg + 10, 45)))
   const readme = `# 手臂子系統（由手臂調參工作站產生）

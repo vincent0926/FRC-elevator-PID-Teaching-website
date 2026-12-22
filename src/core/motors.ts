@@ -36,7 +36,7 @@ export const MOTOR_SPECS: Record<MotorId, MotorSpec> = {
   krakenX60Foc: { id: 'krakenX60Foc', label: t('Kraken X60（FOC）', 'Kraken X60 (FOC)'), vendor: 'CTRE', nominalVoltage: 12, stallTorque: 9.37, stallCurrent: 483, freeCurrent: 2, freeSpeedRpm: 5800 },
   falcon500: { id: 'falcon500', label: 'Falcon 500', vendor: 'CTRE', nominalVoltage: 12, stallTorque: 4.69, stallCurrent: 257, freeCurrent: 1.5, freeSpeedRpm: 6380 },
   falcon500Foc: { id: 'falcon500Foc', label: t('Falcon 500（FOC）', 'Falcon 500 (FOC)'), vendor: 'CTRE', nominalVoltage: 12, stallTorque: 5.84, stallCurrent: 304, freeCurrent: 1.5, freeSpeedRpm: 6080 },
-  neo: { id: 'neo', label: t('NEO（REV，第一版不支援輸出）', 'NEO (REV, no code output in the first version)'), vendor: 'REV', nominalVoltage: 12, stallTorque: 2.6, stallCurrent: 105, freeCurrent: 1.8, freeSpeedRpm: 5676 },
+  neo: { id: 'neo', label: t('NEO（REV）', 'NEO (REV)'), vendor: 'REV', nominalVoltage: 12, stallTorque: 2.6, stallCurrent: 105, freeCurrent: 1.8, freeSpeedRpm: 5676 },
   // FTC 馬達：原廠規格（goBILDA、REV 產品頁），12 V
   // goBILDA 5203-2402-0001：堵轉扭矩原廠寫 1.47 kg·cm
   gobilda5203: { id: 'gobilda5203', label: t('goBILDA 5203 1:1（6000 RPM）', 'goBILDA 5203 1:1 (6000 RPM)'), vendor: 'goBILDA', ftc: true, nominalVoltage: 12, stallTorque: 1.47 * 0.0980665, stallCurrent: 9.2, freeCurrent: 0.25, freeSpeedRpm: 6000 },

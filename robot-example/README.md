@@ -8,7 +8,7 @@
 | `ElevatorIO.java` | 硬體介面。`ElevatorIOInputs` 的欄位名稱就是網站欄位對應認得的名稱 |
 | `ElevatorIOTalonFX.java` | TalonFX 實作：MotionMagicVoltage、Stator／Supply 電流限制、軟體上下限、輸出上限、往下用 Slot 1；Slot 0 參數可用 LoggedTunableNumber 即時調 |
 | `util/LoggedTunableNumber.java` | 在 AdvantageScope / Elastic 即時改的數字（`/Tuning/…`）；比賽前把 `TUNING_MODE` 改成 false |
-| `Elevator.java` | 子系統：跟隨誤差過大或失速時自動停止；`homeCommand()` 低電壓碰擋歸零（方向設反往上跑、保護觸發時會停且不改位置；軟體限位沒寫回去會一直停住重試）；`tuningRoutine()` 錄調參日誌用；`sysIdQuasistatic()`、`sysIdDynamic()` 跑 SysId（單元二） |
+| `Elevator.java` | 子系統：跟隨誤差過大或失速時自動停止；Disable 會取消目標，重新 Enable 後要再下一次目標才會動；`homeCommand()` 低電壓碰擋歸零（方向設反往上跑、保護觸發時會停且不改位置；軟體限位沒寫回去會一直停住重試）；`tuningRoutine()` 錄調參日誌用；`sysIdQuasistatic()`、`sysIdDynamic()` 跑 SysId（單元二） |
 | `ElevatorGains.java` | **由網站產生**（1F「下載 Java」），進版本控制，是參數的最終依據 |
 | `ElevatorGainsLoader.java` | 讀 `deploy/elevator-gains.json` 覆寫參數；缺欄位時警告並用 `ElevatorGains` 的值，不會讀成 0 |
 | `deploy/elevator-gains.json` | **由網站產生**（1F「下載 JSON 設定檔」），不想重新編譯時用 |
@@ -28,6 +28,7 @@ controller.povLeft().whileTrue(elevator.sysIdDynamic(SysIdRoutine.Direction.kRev
 
 ## 需要
 
+- 這些檔案用 WPILib 2026.2.1、Phoenix 6 26.3.1、AdvantageKit 26.0.2 編譯過，也在 Phoenix 6 的電腦模擬跑過移動、歸零、SysId、卡住保護；**沒有在真機上測過**
 - WPILib 2026、Phoenix 6（2026）、AdvantageKit（含 `@AutoLog` 註解處理器）
 - 單位：程式裡的長度一律是公尺（鼓輪線位移），`ElevatorGains.METERS_PER_ROTATION` 負責跟轉數換算
 
@@ -66,6 +67,6 @@ AdvantageKit 會把 `Logger.processInputs("Elevator", inputs)` 記成 `/Elevator
 | `elevator/ElevatorRevConfig.java`、`arm/ArmRevConfig.java` | **由網站產生**（1F「REV SPARK 設定」），是參數的最終依據 |
 
 `Elevator.java`、`Arm.java` 和 TalonFX 版共用（網站的 REV 版 .zip 會把 `ArmGains` 換成 `ArmRevConfig`）。
-**沒有在真機上測過**，上機前先用低速、小行程確認方向和單位。
-SPARK 不回報回授與前饋各自的伏特數，`ClosedLoopOutputVolts`、`ClosedLoopFeedForwardVolts` 一律是 0，網站 2F 靠這兩欄的診斷規則用不了。
+編譯過（WPILib 2026.2.1、REVLib 2026.0.5）、在 REV 的電腦模擬跑過，但**沒有在真機上測過**，上機前先用低速、小行程確認方向和單位。
+SPARK 不回報回授與前饋各自的伏特數，`ClosedLoopOutputVolts`、`ClosedLoopFeedForwardVolts` 一律是 0，網站 2F 會改用「輸出電壓 − 目前參數算的前饋」估回授。
 `*RevConfig.java` 由網站範本產生，改範本後執行 `UPDATE_ROBOT_EXAMPLE=1 npm test` 重新產生。

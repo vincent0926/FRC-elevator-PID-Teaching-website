@@ -289,10 +289,10 @@ export function FlywheelAim({
             <p className="small muted" style={{ marginBottom: 0 }}>
               {t(
                 <>
-                  不計空氣阻力、假設球不打滑；{move ? '機器人速度用出射那一刻的，沒算程式算完到球射出去的延遲；' : ''}轉速是打到目標中心的值，實際要上機射幾發再微調。「超過上限」是要的轉速比轉速上限（{f(maxWheel / TAU, 0)} rps）還高，不能選；「±—」是轉速低一點球就沒辦法從上面掉進開口，容許誤差算不出來。
+                  不計空氣阻力（粗估實際會短一到兩成，越輕、越大、越快的球差越多），假設球不打滑；{move ? '機器人速度用出射那一刻的，沒算程式算完到球射出去的延遲；' : ''}轉速是打到目標中心的值，所以上機先射幾發，通常要把轉速調高一點。「超過上限」是要的轉速比轉速上限（{f(maxWheel / TAU, 0)} rps）還高，不能選；「±—」是轉速低一點球就沒辦法從上面掉進開口，容許誤差算不出來。
                 </>,
                 <>
-                  Ignores air drag and assumes the ball doesn’t slip; {move ? 'uses the robot velocity at the moment of release, without the delay between the code finishing and the ball leaving; ' : ''}the speed is for hitting the target center, so shoot a few on the real robot and fine-tune. “Over limit” means the needed speed is above the speed limit ({f(maxWheel / TAU, 0)} rps) and can’t be picked; “±—” means a slightly slower ball can no longer drop in from above, so no tolerance can be computed.
+                  Ignores air drag (roughly, real shots land 10–20% short; more for lighter, bigger, faster balls) and assumes the ball doesn’t slip; {move ? 'uses the robot velocity at the moment of release, without the delay between the code finishing and the ball leaving; ' : ''}the speed is for hitting the target center, so shoot a few on the real robot first; you’ll usually need a bit more speed. “Over limit” means the needed speed is above the speed limit ({f(maxWheel / TAU, 0)} rps) and can’t be picked; “±—” means a slightly slower ball can no longer drop in from above, so no tolerance can be computed.
                 </>,
               )}
             </p>

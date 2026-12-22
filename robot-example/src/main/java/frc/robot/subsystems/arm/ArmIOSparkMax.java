@@ -22,8 +22,9 @@ import com.revrobotics.spark.config.SparkMaxConfig;
  * <p>跟 TalonFX 版不一樣的地方（上機前要知道）：
  * <ul>
  *   <li>SPARK 不回報 P、I、D 與前饋各是多少伏特，所以 {@code closedLoopOutputVolts}、
- *       {@code closedLoopFeedForwardVolts} 一律是 0；網站 2F 靠這兩欄判斷「前饋準不準」的規則在 REV 的日誌上用不了。
- *   <li>這份沒有在真機上測過：第一次上機用很低的速度、很小的行程，確認方向和單位再放大。
+ *       {@code closedLoopFeedForwardVolts} 一律是 0；網站 2F 會改用「輸出電壓 − 目前參數算的前饋」估回授。
+ *   <li>REVLib 2026 的電腦模擬（SparkSim）把 kI、kD 當成「每秒」算，實機是每毫秒：這兩個值不要用電腦模擬調。
+ *   <li>這份編譯過、也在 REV 的電腦模擬跑過，但沒有在真機上測過：第一次上機用很低的速度、很小的行程，確認方向和單位再放大。
  *   <li>手臂斷電或保護觸發時會因重力往下掉，測試時人不可以站在手臂掃過的範圍。
  * </ul>
  */
@@ -69,8 +70,7 @@ public class ArmIOSparkMax implements ArmIO {
     inputs.positionRad = encoder.getPosition() * r;
     inputs.velocityRadPerSec = encoder.getVelocity() * r;
     inputs.closedLoopReferenceRad = controller.getMAXMotionSetpointPosition() * r;
-    // SPARK 沒有回報參考速度：用 0，網站的跟隨誤差判斷只看位置
-    inputs.closedLoopReferenceSlopeRadPerSec = 0.0;
+    inputs.closedLoopReferenceSlopeRadPerSec = controller.getMAXMotionSetpointVelocity() * r;
     inputs.appliedVolts = motor.getAppliedOutput() * bus;
     inputs.statorCurrentAmps = motor.getOutputCurrent();
     inputs.supplyVoltage = bus;

@@ -38,8 +38,8 @@ public class Arm extends SubsystemBase {
   private double goalRad = 0.0;
   private double faultSince = Double.NaN;
   private boolean safetyStopped = false;
-  /** 開迴路動作中（SysId）：沒有軌跡可以比，跳過跟隨誤差保護 */
-  private boolean openLoopActive = false;
+  /** 正在執行位置指令（Motion Magic）。沒有指令時控制器回報的參考位置是 0，不能拿來比跟隨誤差 */
+  private boolean goalActive = false;
   private final SysIdRoutine sysId;
 
   public Arm(ArmIO io) {
@@ -71,10 +71,13 @@ public class Arm extends SubsystemBase {
       safetyStopped = false;
       faultSince = Double.NaN;
       goalRad = inputs.positionRad;
+      // Disable 時取消位置指令：不然重新 Enable 時馬達控制器會自己繼續跑上一個目標
+      if (goalActive) io.stop();
+      goalActive = false;
     }
     if (!inputs.encoderConnected) safetyStopped = true;
 
-    boolean followingBad = !openLoopActive && Math.abs(inputs.closedLoopReferenceRad - inputs.positionRad) > MAX_FOLLOWING_ERROR_RAD;
+    boolean followingBad = goalActive && Math.abs(inputs.closedLoopReferenceRad - inputs.positionRad) > MAX_FOLLOWING_ERROR_RAD;
     boolean stalled = Math.abs(inputs.statorCurrentAmps) > STALL_CURRENT_AMPS && Math.abs(inputs.velocityRadPerSec) < STALL_VELOCITY_RAD_PER_SEC;
     if (DriverStation.isEnabled() && (followingBad || stalled)) {
       if (Double.isNaN(faultSince)) faultSince = Timer.getFPGATimestamp();
@@ -94,7 +97,9 @@ public class Arm extends SubsystemBase {
   /** 目標角度（rad），會限制在 ArmGains 的範圍內。 */
   public void setGoal(double rad) {
     goalRad = Math.max(Math.toRadians(ArmGains.MIN_ANGLE_DEG), Math.min(Math.toRadians(ArmGains.MAX_ANGLE_DEG), rad));
-    if (!safetyStopped) io.setAngle(goalRad);
+    if (safetyStopped) return;
+    goalActive = true;
+    io.setAngle(goalRad);
   }
 
   public double getAngleRad() {
@@ -145,12 +150,8 @@ public class Arm extends SubsystemBase {
   private Command sysIdCommand(Command test, SysIdRoutine.Direction direction) {
     boolean up = direction == SysIdRoutine.Direction.kForward;
     return test.until(() -> up ? inputs.positionRad > Math.toRadians(SYSID_MAX_DEG) : inputs.positionRad < Math.toRadians(SYSID_MIN_DEG))
-        .beforeStarting(() -> openLoopActive = true)
-        .finallyDo(
-            () -> {
-              openLoopActive = false;
-              io.stop();
-            })
+        .beforeStarting(() -> goalActive = false)
+        .finallyDo(() -> io.stop())
         .withName("Arm.sysId");
   }
 }
