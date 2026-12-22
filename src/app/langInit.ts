@@ -19,7 +19,6 @@ function initialLang(): Lang {
 const lang = initialLang()
 setLang(lang)
 document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant'
-if (lang === 'en') document.title = 'Mechanism Tuning Station | FRC 9427'
 
 /** 換語言：記住，再重新載入（機構、樓層存在 sessionStorage，重新載入不會不見） */
 export function switchLang(next: Lang): void {

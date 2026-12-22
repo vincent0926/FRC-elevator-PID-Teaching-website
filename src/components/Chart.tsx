@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
 import { t } from '../core/lang'
 import { lineCues } from './seriesStyle'
+import { chartSummary } from './chartSummary'
 
 /**
  * uPlot 包一層。顏色用 CSS 變數名稱，主題切換時重畫。
@@ -88,7 +89,7 @@ export function Chart({ title, x, series, height = 220, yLabel, syncKey, bands, 
       // 第二條以後的實線每隔一段畫一個圓點（等距挑 8 個資料點）
       const markerIdx = () => Array.from({ length: 8 }, (_, i) => Math.round(((i + 0.5) * (x.length - 1)) / 8))
       // 每個軸各自一份：uPlot 會改寫傳進去的 grid、ticks 物件，共用會讓 y 軸不畫刻度
-      const axis = (): uPlot.Axis => ({ stroke: ink3, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font: '11px ' + cssVar('--font') })
+      const axis = (): uPlot.Axis => ({ stroke: ink3, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font: '12px ' + cssVar('--font') })
       const opts: uPlot.Options = {
         width: Math.max(200, el.clientWidth),
         height,
@@ -97,8 +98,8 @@ export function Chart({ title, x, series, height = 220, yLabel, syncKey, bands, 
         legend: { show: true },
         scales: { x: { time: false } },
         axes: [
-          { ...axis(), label: xLabel, labelSize: 14, labelFont: '11px ' + cssVar('--font') },
-          { ...axis(), label: yLabel, labelSize: yLabel ? 16 : 0, labelFont: '11px ' + cssVar('--font'), size: 52 },
+          { ...axis(), label: xLabel, labelSize: 16, labelFont: '12px ' + cssVar('--font') },
+          { ...axis(), label: yLabel, labelSize: yLabel ? 16 : 0, labelFont: '12px ' + cssVar('--font'), size: 52 },
         ],
         series: [
           { label: xName },
@@ -164,10 +165,14 @@ export function Chart({ title, x, series, height = 220, yLabel, syncKey, bands, 
     if (plot.current) placeCursor(plot.current, cursorX)
   }, [cursorX, x, series])
 
+  const summary = useMemo(() => chartSummary(series, yLabel), [series, yLabel])
+
   return (
     <figure className="chart-box" style={{ margin: 0 }}>
       {title && <figcaption className="chart-title">{title}</figcaption>}
       {note && <ChartNote note={note} />}
+      {/* 圖是畫在 canvas 上的，螢幕報讀器讀不到：給一段文字摘要 */}
+      <p className="sr-only">{summary}</p>
       <div ref={box} />
     </figure>
   )

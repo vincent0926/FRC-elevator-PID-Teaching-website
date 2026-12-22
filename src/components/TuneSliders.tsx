@@ -116,7 +116,7 @@ export function TuneSliders<T extends TuneGains>({ mechanism, values, theory, ed
   return (
     <section className="tune" aria-label={t('親手調參數', 'Tune it yourself')}>
       <div className="tune-head">
-        <h3>{t('親手調參數', 'Tune it yourself')}</h3>
+        <h2>{t('親手調參數', 'Tune it yourself')}</h2>
         <span className="small muted">
           {editingCustom
             ? t('一次只改一個，才看得出是誰造成的變化。', 'Change one at a time so you can tell what caused the change.')
@@ -148,7 +148,7 @@ export function TuneSliders<T extends TuneGains>({ mechanism, values, theory, ed
       <div className="tune-groups">
         {GROUPS.map((g) => (
           <div className="tune-group" key={g.title}>
-            <h4>{g.title}</h4>
+            <h3>{g.title}</h3>
             {g.keys.map(({ k, label, hint }) => {
               const v = getGain(values, k)
               const th = getGain(theory, k)
@@ -157,6 +157,8 @@ export function TuneSliders<T extends TuneGains>({ mechanism, values, theory, ed
               const off = disabled[k]
               const diff = Math.abs(v - th) > 1e-9
               const pct = th !== 0 ? Math.round((v / th) * 100) : null
+              // 回授三個參數公式算不出來，1F 給的只是起點，不能叫「理論」
+              const start = k === 'kP' || k === 'kI' || k === 'kD'
               const listId = `${id}-${k}`
               // 數字欄的小數位跟著滑桿步距（畫面單位），不會出現 1.5826531 這種長串
               const digits = Math.max(0, Math.ceil(-Math.log10(r.step * s) - 1e-9))
@@ -180,17 +182,17 @@ export function TuneSliders<T extends TuneGains>({ mechanism, values, theory, ed
                     onChange={(e) => set(snap(Number(e.target.value), r.step))}
                   />
                   <datalist id={listId}>
-                    <option value={th} label={t('理論值', 'Theory')} />
+                    <option value={th} label={start ? t('起始值', 'Starting value') : t('理論值', 'Theory')} />
                   </datalist>
                   <div className="tune-num">
                     <NumberField label={label} hideLabel value={v} display={s} digits={digits} min={k === 'cruiseVelocity' || k === 'acceleration' ? r.step * s : k === 'kS' || k === 'kG' ? undefined : 0} onChange={set} unit={units[k]} />
                   </div>
                   <div className="tune-ref small muted">
-                    {t('理論', 'Theory')} {Number.isFinite(th) ? (th * s).toFixed(digits) : '—'}
+                    {start ? t('起始', 'Start') : t('理論', 'Theory')} {Number.isFinite(th) ? (th * s).toFixed(digits) : '—'}
                     {diff && pct !== null && <em>{t(`（現在 ${pct}%）`, ` (now ${pct}%)`)}</em>}
                     {diff && (
-                      <button className="linkbtn small" type="button" onClick={() => set(th)} disabled={!!off} aria-label={t(`${label} 回到理論值`, `Reset ${label} to theory`)}>
-                        {t('↺ 回理論', '↺ Theory')}
+                      <button className="linkbtn small" type="button" onClick={() => set(th)} disabled={!!off} aria-label={start ? t(`${label} 回到起始值`, `Reset ${label} to the starting value`) : t(`${label} 回到理論值`, `Reset ${label} to theory`)}>
+                        {start ? t('↺ 回起始', '↺ Start') : t('↺ 回理論', '↺ Theory')}
                       </button>
                     )}
                   </div>

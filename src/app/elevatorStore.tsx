@@ -109,7 +109,7 @@ export function ElevatorStoreProvider({ children }: { children: ReactNode }) {
     if (!code) return
     const url = new URL(location.href)
     url.searchParams.delete(SHARE_PARAM)
-    history.replaceState(null, '', url.toString())
+    history.replaceState(history.state, '', url.toString())
     const r = decodeMechanism(code)
     if (r.ok) {
       setShared({ ok: true, text: t(`已載入分享連結的機構資料「${r.value.name}」。`, `Loaded the mechanism “${r.value.name}” from the shared link.`), prev: mechanism })

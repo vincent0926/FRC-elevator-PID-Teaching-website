@@ -216,7 +216,7 @@ a { color: var(--blue); text-underline-offset: 3px; text-decoration-thickness: 1
 .floor { transition: color .15s ease, background-color .15s ease }
 .floor:hover { color: var(--shaft-ink-strong); background: var(--shaft-hover) }
 /* 樓層號碼像電梯裡的按鈕：圓框，目前樓層亮起來 */
-.floor .lv { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--shaft-line); background: var(--shaft-hover); font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--shaft-ink-2); transition: border-color .15s ease, color .15s ease, box-shadow .15s ease }
+.floor .lv { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--shaft-line); background: var(--shaft-hover); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--shaft-ink-2); transition: border-color .15s ease, color .15s ease, box-shadow .15s ease }
 .floor:hover .lv { border-color: color-mix(in srgb, var(--shaft-ink) 30%, transparent); color: var(--shaft-ink) }
 .floor .nm { font-size: 14.5px }
 .floor[aria-current="page"] { color: var(--shaft-ink-strong); background: linear-gradient(90deg, var(--shaft-active), transparent 90%); font-weight: 600 }
@@ -232,7 +232,7 @@ main { padding: 32px clamp(16px, 4vw, 48px) 64px; max-width: 1200px; width: 100%
 h1 { font-size: 28px; line-height: 1.3; margin: 0; font-weight: 700; letter-spacing: -.005em }
 .lead { color: var(--ink-2); margin: 6px 0 0; max-width: 64ch }
 h2 { font-size: 17px; margin: 0 0 12px; font-weight: 600; letter-spacing: .005em }
-h3 { font-size: 14.5px; margin: 0 0 8px; font-weight: 600 }
+h3, h2.h3 { font-size: 14.5px; margin: 0 0 8px; font-weight: 600 }
 p { margin: 0 0 10px }
 .phase { font-size: 12.5px; color: var(--ink-2); background: var(--panel); border: 1px solid var(--line-2); border-radius: 999px; padding: 3px 12px; white-space: nowrap; box-shadow: var(--shadow) }
 .panel { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 22px; min-width: 0; box-shadow: var(--shadow) }
@@ -254,7 +254,7 @@ p { margin: 0 0 10px }
 /* 總覽 */
 .loop { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0 }
 .loop li { padding: 12px 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; font-size: 13.5px; font-weight: 500; background: var(--panel); box-shadow: var(--shadow) }
-.loop small { display: block; color: var(--ink-3); font-size: 11.5px; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums; margin-bottom: 2px }
+.loop small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums; margin-bottom: 2px }
 .loop .site { background: var(--blue-soft) }
 .loop .robot { background: var(--panel-2) }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-3); margin-top: 8px }
@@ -275,6 +275,7 @@ p { margin: 0 0 10px }
 .guide-stuck dd, .guide-terms dd { margin: 2px 0 0; color: var(--ink-2) }
 .guide-terms { margin-top: 12px; grid-template-columns: max-content 1fr; gap: 8px 18px }
 .guide-terms > div { display: contents }
+@media (max-width: 560px) { .guide-terms { grid-template-columns: minmax(0, 1fr); gap: 2px } .guide-terms dd { margin-bottom: 8px } }
 .guide-route { list-style: none; margin: 12px 0 14px; padding: 0; display: grid; gap: 10px }
 .guide-route li { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--panel-2) }
 .guide-route .tag { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--amber); background: var(--amber-soft); border-color: transparent; text-align: center }
@@ -304,7 +305,8 @@ label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font
 .readout { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: baseline; font-variant-numeric: tabular-nums; margin: 0 }
 .readout dt { font-weight: 600 }
 .readout dd { margin: 0; text-align: right; font-size: 21px; font-weight: 600; letter-spacing: -.01em }
-.readout .u { color: var(--ink-3); font-size: 12px; min-width: 64px }
+.readout .u, .readout .rot { font-weight: 400; letter-spacing: 0 }
+.readout .u { color: var(--ink-3); font-size: 12px; min-width: 64px; text-align: left }
 .readout .rot { grid-column: 2 / 4; text-align: right; color: var(--ink-3); font-size: 12px; margin: -2px 0 8px }
 .warn, .ok, .note { border-radius: var(--radius-sm); padding: 9px 12px; font-size: 13px; margin-top: 10px; border: 1px solid transparent }
 .warn { background: var(--red-soft); color: var(--red); border-color: color-mix(in srgb, var(--red) 22%, transparent) }
@@ -373,18 +375,18 @@ label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font
 .mini-shaft .tgt, .mini-shaft .cab { position: absolute; left: 16px; right: 30px; height: 26px; border-radius: 3px }
 .mini-shaft .tgt { border: 1.5px dashed var(--steel) }
 .mini-shaft .cab { background: var(--mark) }
-.mini-shaft .scale { position: absolute; right: 4px; top: 8px; bottom: 8px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums }
+.mini-shaft .scale { position: absolute; right: 4px; top: 8px; bottom: 8px; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums }
 .playbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
 .playbar input[type="range"] { flex: 1 1 160px; min-width: 0; accent-color: var(--blue) }
 .playbar .num-w { font-variant-numeric: tabular-nums; min-width: 120px }
 /* 3F 親手調參數：播放列正下方 */
 .tune { border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel-2); padding: 14px 16px }
 .tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
-.tune-head h3 { margin: 0; font-size: 15px }
+.tune-head h2 { margin: 0; font-size: 15px }
 .tune-head > span { flex: 1 1 240px }
 .tune-head > .btn { flex: none }
 .tune-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 12px 20px; margin-top: 10px }
-.tune-group h4 { margin: 0 0 6px; font-size: 13px; color: var(--ink-2) }
+.tune-group h3 { margin: 0 0 6px; font-size: 13px; color: var(--ink-2) }
 .tune-row { display: grid; grid-template-columns: minmax(0, 1fr) 152px; grid-template-areas: "label label" "range num" "ref ref"; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line-2) }
 .tune-row:first-of-type { border-top: 0 }
 .tune-label { grid-area: label; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline }
@@ -392,10 +394,26 @@ label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font
 .tune-row.changed input[type="range"] { accent-color: var(--yellow) }
 .tune-num { grid-area: num }
 .tune-num .inp input { padding: 4px 6px }
-.tune-num .inp em { font-size: 11px; padding-right: 6px }
+.tune-num .inp em { font-size: 12px; padding-right: 6px }
 .tune-ref { grid-area: ref; display: flex; flex-wrap: wrap; gap: 0 8px; font-variant-numeric: tabular-nums }
 .tune-ref em { font-style: normal; color: var(--ink-2) }
 .tune-row.changed .tune-label b { color: var(--amber) }
+/* 3F 主圖和滑桿放在一起（決策 166）。窄螢幕：主圖在滑桿上面，捲動時黏在最上方，拖滑桿看得到結果；螢幕太矮就不黏，不然滑桿沒地方放。
+   寬螢幕：滑桿一欄、圖一欄。.no-tune 是挑戰模式（沒有滑桿） */
+.sim-live-rest { margin-top: 20px }
+.sim-live-chart { margin-bottom: 16px; background: var(--panel) }
+@media (min-height: 640px) and (max-width: 1199px) {
+  /* 用鍵盤跳到滑桿時，不要停在黏住的圖底下 */
+  .sim-live-main .tune :is(input, button) { scroll-margin-top: 390px }
+  .sim-live-main .sim-live-chart { position: sticky; top: 0; z-index: 2; padding: 8px 0; border-bottom: 1px solid var(--line-2) }
+}
+@media (min-width: 1200px) {
+  .sim-live:not(.no-tune) { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 22px; align-items: start }
+  .sim-live:not(.no-tune) .sim-live-main { display: contents }
+  .sim-live:not(.no-tune) .tune { grid-column: 1; grid-row: 1 / span 2 }
+  .sim-live:not(.no-tune) .sim-live-chart, .sim-live:not(.no-tune) .sim-live-rest { grid-column: 2 }
+  .sim-live:not(.no-tune) .sim-live-rest { margin-top: 0 }
+}
 .scen > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; list-style: none }
 .scen > summary::-webkit-details-marker { display: none }
 /* 可以展開的卡片：前面一個箭頭，打開時轉向下（看得出點了會展開） */
@@ -469,6 +487,8 @@ details.chart-note > span { display: block; margin-top: 2px }
 .checklist ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13.5px }
 .checklist ul li { border-top: 0; padding: 3px 0 }
 .banner { background: var(--blue-soft); font-weight: 500; color: var(--ink); border-bottom: 1px solid var(--line); padding: 8px 96px; font-size: 13.5px; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap }
+/* 比畫面寬的表格自己捲。position: relative 是為了關住裡面 .sr-only 這種絕對定位的元素，不然會把整頁撐寬 */
+.scroll-x { overflow-x: auto; position: relative }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 
 @media (max-width: 980px) {
@@ -505,9 +525,9 @@ details.chart-note > span { display: block; margin-top: 2px }
 .challenge.lost { border-left-color: var(--red) }
 @media (max-width: 720px) { .robust-sum { grid-template-columns: minmax(0, 1fr) } }
 .ctrl { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-2) }
-.toggles code { font-size: 11.5px; color: var(--ink-3); margin-left: 4px; word-break: break-all }
+.toggles code { font-size: 12px; color: var(--ink-3); margin-left: 4px; word-break: break-all }
 .src-tag { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 10px; border: 1px solid; white-space: nowrap; font-weight: 500 }
-.src-mini { display: inline-block; font-size: 10.5px; line-height: 1.5; border-radius: 5px; padding: 0 6px; margin-left: 8px; border: 1px solid; vertical-align: 2px; font-weight: 600; letter-spacing: .02em }
+.src-mini { display: inline-block; font-size: 12px; line-height: 1.5; border-radius: 5px; padding: 0 6px; margin-left: 8px; border: 1px solid; vertical-align: 2px; font-weight: 600; letter-spacing: .02em }
 .src-calc { color: var(--green); border-color: color-mix(in srgb, var(--green) 28%, transparent); background: var(--green-soft) }
 .src-calcThenMeasure { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 28%, transparent); background: var(--blue-soft) }
 .src-measure { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 30%, transparent); background: var(--amber-soft) }
@@ -530,7 +550,7 @@ details.chart-note > span { display: block; margin-top: 2px }
 .arm-view { height: auto }
 .arm-view svg { flex: none; height: auto; aspect-ratio: 1 / 1 }
 .ev-frame { fill: none; stroke: var(--steel); stroke-width: 3; stroke-linecap: round }
-.ev-label { font-size: 11px; fill: var(--ink-3) }
+.ev-label { font-size: 12px; fill: var(--ink-3) }
 .ev-halo { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round }
 .ev-on-carriage { fill: var(--mark-ink); font-weight: 600 }
 .ev-stage { fill: var(--panel); fill-opacity: .75; stroke: var(--ink-3); stroke-width: 1.5 }
@@ -563,15 +583,15 @@ details.chart-note > span { display: block; margin-top: 2px }
 .workflow li { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; position: relative }
 .workflow li.on { border-color: var(--blue); background: var(--blue-soft) }
 @media (max-width: 720px) { .workflow { grid-template-columns: minmax(0, 1fr) } }
-.src-code { font-family: var(--mono, monospace); font-size: 11px; opacity: 0.8; margin-left: 4px }
+.src-code { font-family: var(--mono, monospace); font-size: 12px; margin-left: 4px }
 .sim-scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px }
 .sim-scope ul { margin: 4px 0 0; padding-left: 18px }
 @media (max-width: 720px) { .sim-scope { grid-template-columns: minmax(0, 1fr) } }
 .move-diag { margin-top: 8px; border-left: 3px solid var(--red); padding: 2px 0 2px 10px }
 .move-diag ul { margin: 4px 0 0; padding-left: 18px }
-.guide-steps { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px }
-.guide-steps li { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px }
-.guide-steps li.on { border-color: var(--blue); background: var(--blue-soft) }
+.tune-steps { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px }
+.tune-steps li { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px }
+.tune-steps li.on { border-color: var(--blue); background: var(--blue-soft) }
 .choices { display: grid; gap: 4px; margin: 4px 0 8px }
 .choices .check { align-items: flex-start }
 .why-box { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); padding: 8px 10px; font: inherit }
@@ -620,7 +640,7 @@ select.track-btn { padding-right: 24px; background-image: linear-gradient(45deg,
 @media (max-width: 560px) { .ch-styles { grid-template-columns: minmax(0, 1fr) } }
 .track-mobile { display: none }
 /* 右上角中/EN 切換（決策 132） */
-.lang-toggle { position: fixed; top: 10px; right: 10px; z-index: 50; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); box-shadow: var(--lift-shadow) }
+.lang-toggle { position: absolute; top: 10px; right: 10px; z-index: 50; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); box-shadow: var(--lift-shadow) }
 .lang-toggle button { border: 0; border-radius: 999px; background: none; padding: 2px 10px; font-size: 12.5px; cursor: pointer; color: var(--ink-3) }
 .lang-toggle button:not([aria-pressed="true"]):hover { color: var(--ink) }
 .lang-toggle button[aria-pressed="true"] { background: var(--yellow); color: var(--yellow-ink); font-weight: 600; cursor: default }
@@ -628,7 +648,10 @@ select.track-btn { padding-right: 24px; background-image: linear-gradient(45deg,
 @media (max-width: 720px) {
   main { padding-top: 56px }
   .lang-toggle button { min-height: 32px; padding: 2px 12px }
-  .track-btn, .btn.small { min-height: 32px }
+  .track-btn, .btn.small, .btn, .seg button { min-height: 36px }
+  /* 手指按得到：純文字的連結、展開標題也留高度 */
+  main summary, main .linkbtn, .site-foot a { padding-block: 6px }
+  .check { min-height: 32px }
 }
 /* 配色下拉選單（側欄底部、手機版上方）：外觀跟旁邊的按鈕一樣，展開的選項用面板色 */
 .palette-select { font-family: inherit; max-width: 100%; line-height: 1.4 }
@@ -854,7 +877,7 @@ details[open] > :not(summary) { animation: drop-in .22s ease-out both }
 .fa-path.sel .fa-line { stroke: var(--blue); stroke-width: 3; opacity: 1 }
 .fa-path.no .fa-line { stroke: var(--red); stroke-dasharray: 4 4; opacity: .4 }
 .fa-hit { fill: none; stroke: transparent; stroke-width: 12 }
-.fa-label { font-size: 11px; fill: var(--ink-3); text-anchor: middle }
+.fa-label { font-size: 12px; fill: var(--ink-3); text-anchor: middle }
 .fa-path.sel .fa-label { fill: var(--blue); font-weight: 700 }
 .fa-fix { margin: 0 0 12px; font-size: 14px }
 .fa-fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }

@@ -42,6 +42,20 @@ const Ctx = createContext<Store | null>(null)
 /** 課程網站的深層連結（?track=&scenario=&section=&from=course&ch=），打開網頁時讀一次 */
 const DEEP_LINK = typeof location === 'undefined' ? {} : parseDeepLink(location.search)
 
+const isTrack = (v: unknown): v is Track => v === 'elevator' || v === 'arm' || v === 'flywheel'
+
+/**
+ * 瀏覽記錄每一筆都記下當時的機構（null = 選機構畫面），按上一頁才會回到原本的機構，不會只換樓層（決策 164）。
+ */
+interface HistoryState {
+  track: Track | null
+}
+
+function pushHistory(track: Track | null, page: PageId) {
+  if (location.hash === '#' + page && (history.state as HistoryState | null)?.track === track) return
+  history.pushState({ track } satisfies HistoryState, '', '#' + page)
+}
+
 function pageFromHash(): PageId {
   const h = location.hash.slice(1) as PageId
   return PAGES.includes(h) ? h : 'home'
@@ -68,18 +82,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveSession('track', DEEP_LINK.track)
       return DEEP_LINK.track
     }
-    if (new URLSearchParams(location.search).get(SHARE_PARAM)) return 'elevator'
+    if (new URLSearchParams(location.search).get(SHARE_PARAM)) {
+      saveSession('track', 'elevator')
+      return 'elevator'
+    }
     const t = loadSession('track')
-    return t === 'elevator' || t === 'arm' || t === 'flywheel' ? t : null
+    return isTrack(t) ? t : null
   })
   // 手動選機構（或換機構）一律回到總覽：換了機構，原本停的樓層可能還沒做（例如手臂 4F）
   const setTrack = useCallback((t: Track | null, start?: PageId) => {
     setTrackState(t)
     saveSession('track', t)
-    if (t) {
+    if (!t) pushHistory(null, pageFromHash())
+    else {
       // 射球飛輪沒有總覽，從 1F 開始（客製化直接到 3F）
       const first: PageId = start ?? (t === 'flywheel' ? 'calc' : 'home')
-      if (location.hash !== '#' + first) location.hash = first
+      pushHistory(t, first)
       setPage(first)
     }
     window.scrollTo(0, 0)
@@ -87,20 +105,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // 課程深層連結：讀過就把參數拿掉，重新整理才不會又載入一次情境
   useEffect(() => {
-    if (hasDeepLink(DEEP_LINK)) history.replaceState(null, '', stripDeepLink(location.href))
+    const url = hasDeepLink(DEEP_LINK) ? stripDeepLink(location.href) : location.href
+    history.replaceState({ track: isTrack(loadSession('track')) ? (loadSession('track') as Track) : null } satisfies HistoryState, '', url)
   }, [])
 
   useEffect(() => {
-    const on = () => setPage(pageFromHash())
-    window.addEventListener('hashchange', on)
-    return () => window.removeEventListener('hashchange', on)
-  }, [])
+    // 上一頁、下一頁、手動改網址的 #樓層都會觸發 popstate；手動改的那筆沒有 state，機構不變
+    const on = (e: PopStateEvent) => {
+      const s = e.state as HistoryState | null
+      if (s && (s.track === null || isTrack(s.track))) {
+        setTrackState(s.track)
+        saveSession('track', s.track)
+      } else history.replaceState({ track } satisfies HistoryState, '')
+      setPage(pageFromHash())
+    }
+    window.addEventListener('popstate', on)
+    return () => window.removeEventListener('popstate', on)
+  }, [track])
 
-  const go = useCallback((p: PageId) => {
-    if (location.hash !== '#' + p) location.hash = p
-    setPage(p)
-    window.scrollTo(0, 0)
-  }, [])
+  const go = useCallback(
+    (p: PageId) => {
+      pushHistory(track, p)
+      setPage(p)
+      window.scrollTo(0, 0)
+    },
+    [track],
+  )
 
   const openGuide = useCallback(
     (section?: string) => {

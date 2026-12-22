@@ -207,7 +207,7 @@ function CustomCalc() {
 
         <aside className="panel card-param" aria-live="polite">
           <h2>{MOTOR_SPECS[mech.motor].ftc ? t('前饋與回授參數（rps）', 'Feedforward and feedback gains (rps)') : t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}</h2>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x">
             <table className="tbl">
               <thead>
                 <tr>

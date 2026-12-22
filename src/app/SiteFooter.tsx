@@ -1,5 +1,6 @@
 import { countingConfigured, feedbackUrl } from '../core/telemetry'
 import { getLang, t } from '../core/lang'
+import { BackupPanel } from './BackupPanel'
 import { TELEMETRY, countEvent, useStatsOptOut } from './telemetry'
 
 /**
@@ -20,6 +21,7 @@ export function SiteFooter({ track, page }: { track: string | null; page: string
           ? t('（Google 表單，不用帳號）', '(Google Form, no account needed)')
           : t('（GitHub，要登入）', '(GitHub, sign-in required)')}
       </span>
+      <BackupPanel />
       {countingConfigured(TELEMETRY) && (
         <details className="site-foot-stats">
           <summary>{optedOut ? t('匿名使用統計：已關閉', 'Anonymous usage stats: off') : t('匿名使用統計：開啟', 'Anonymous usage stats: on')}</summary>

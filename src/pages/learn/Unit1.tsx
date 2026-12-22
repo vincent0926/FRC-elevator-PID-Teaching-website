@@ -75,7 +75,7 @@ export function Unit1() {
           （<code>robot-example/</code>）已經全部記了；自己寫的話名稱不同沒關係，匯入時可以手動對應。
         </p>
         <pre className="code">{INPUTS_SNIPPET}</pre>
-        <div style={{ overflowX: 'auto' }}>
+        <div className="scroll-x">
           <table className="tbl">
             <thead>
               <tr>
@@ -173,7 +173,7 @@ export function Unit1() {
         </button>
   
         <h3>9. 常見錯誤</h3>
-        <div style={{ overflowX: 'auto' }}>
+        <div className="scroll-x">
           <table className="tbl">
             <thead>
               <tr>
@@ -212,7 +212,7 @@ export function Unit1() {
           (<code>robot-example/</code>) already logs all of them; if you write your own, different names are fine, since you can map them by hand when importing.
           </p>
           <pre className="code">{INPUTS_SNIPPET}</pre>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x">
           <table className="tbl">
           <thead>
           <tr>
@@ -310,7 +310,7 @@ export function Unit1() {
           </button>
 
           <h3>9. Common mistakes</h3>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x">
           <table className="tbl">
           <thead>
           <tr>

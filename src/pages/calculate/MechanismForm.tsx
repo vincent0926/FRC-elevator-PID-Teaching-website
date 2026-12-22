@@ -22,7 +22,7 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
   return (
     <form className="panel" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
       <fieldset className="fs">
-        <h3>{t('馬達', 'Motor')}</h3>
+        <h2 className="h3">{t('馬達', 'Motor')}</h2>
         <div className="fields">
           <label className="f">
             {t('馬達型號', 'Motor model')}
@@ -61,7 +61,7 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('傳動', 'Drivetrain')}</h3>
+        <h2 className="h3">{t('傳動', 'Drivetrain')}</h2>
         <div className="fields">
           <NumberField label={t('齒比（馬達圈數 : 鼓輪 1 圈）', 'Gear ratio (motor turns : 1 drum turn)')} value={m.gearRatio} onChange={(v) => set('gearRatio', v)} unit=": 1" min={0.01} />
           <NumberField
@@ -77,7 +77,7 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('電梯架構', 'Elevator layout')}</h3>
+        <h2 className="h3">{t('電梯架構', 'Elevator layout')}</h2>
         <div className="fields" style={{ marginBottom: 12 }}>
           <label className="f">
             {t('架構類型', 'Rigging')}
@@ -98,7 +98,9 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
               <th>{t('級', 'Stage')}</th>
               <th>{t('移動質量', 'Moving mass')}</th>
               <th>{t('速度比（相對鼓輪）', 'Speed ratio (vs. drum)')}</th>
-              <th />
+              <th>
+                <span className="sr-only">{t('操作', 'Actions')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -151,7 +153,7 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
       </fieldset>
 
       <fieldset className="fs">
-        <h3>{t('PID 起始值（入門版）', 'Starting PID (beginner)')}</h3>
+        <h2 className="h3">{t('PID 起始值（入門版）', 'Starting PID (beginner)')}</h2>
         <div className="fields">
           <NumberField label={t('誤差 1 公分時要給幾伏特', 'Volts per 1 cm of error')} value={voltsPerCm} onChange={onVoltsPerCm} unit="V / cm" min={0} max={12} step={0.05} />
         </div>

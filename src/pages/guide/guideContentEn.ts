@@ -117,7 +117,7 @@ export function guideContentEn(track: Track): GuideContent {
         steps: [
           `Pick the gain source at the top: ${arm ? 'Theory (from 1F) or Custom (your own)' : 'Theory (from 1F), Tuning suggestion (after applying in 2F) or Custom (your own)'}.`,
           `Set the start ${pos} and target ${pos}, then press “Play” to watch the ${thing} move. You can switch to slow motion (0.25×, 0.1×) or drag the timeline.`,
-          'Right below the playback bar is “Tune it yourself”: drag a slider or type a number and the sim and animation update immediately. Dragging while on theory copies it to “Custom” and overlays the theory curve for comparison; “Reset all to theory” restores it in one click.',
+          'Below the playback bar is “Tune it yourself”, with the first chart right next to the sliders (pinned above them on phones) so you can watch while you drag: drag a slider or type a number and the sim and animation update immediately. Dragging while on theory copies it to “Custom” and overlays the theory curve for comparison; “Reset all to theory” restores it in one click.',
           'The units above the sliders can switch to “Phoenix 6 (rps)”: kV becomes V/rps and cruise velocity becomes rps, so the numbers are exactly what goes into Slot0Configs and MotionMagicConfigs (same sim, just different units).',
           `Read the charts and metrics table below (${arm ? 'angle, following error, angular velocity, voltage, current' : 'position, following error, velocity, voltage, current'}).`,
           'To see what a problem looks like, load a deliberately wrong example from “Teaching scenarios”; beginners can go step by step with “Beginner: tune in order”.',
@@ -225,6 +225,10 @@ export function guideContentEn(track: Track): GuideContent {
       {
         q: 'Do I lose data when switching mechanisms (elevator / arm / flywheel shooter)?',
         a: 'No, each mechanism is saved separately. Use “Switch mechanism” at the top left to switch.',
+      },
+      {
+        q: 'Do I lose my data if I switch computers or clear the browser?',
+        a: 'Yes, it lives only in this device’s browser. First open “Back up my data” at the bottom of any page and press “Download backup”; on the new computer press “Restore from backup”.',
       },
       {
         q: 'Can I use it on a phone?',

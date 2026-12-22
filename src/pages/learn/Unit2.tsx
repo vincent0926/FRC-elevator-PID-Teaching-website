@@ -50,7 +50,7 @@ export function Unit2() {
   
         <h3>1. SysId 在做什麼</h3>
         <div className="formula">電壓 = kS·sgn(v) + kG + kV·v + kA·a</div>
-        <div style={{ overflowX: 'auto' }}>
+        <div className="scroll-x">
           <table className="tbl">
             <thead>
               <tr>
@@ -163,7 +163,7 @@ export function Unit2() {
 
           <h3>1. What SysId does</h3>
           <div className="formula">voltage = kS·sgn(v) + kG + kV·v + kA·a</div>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x">
             <table className="tbl">
             <thead>
             <tr>

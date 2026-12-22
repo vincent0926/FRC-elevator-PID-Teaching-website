@@ -329,27 +329,36 @@ export function ArmSimPage() {
             </div>
           )}
           <PlaybackBar result={result} pb={pb} unit="rad" />
-          <TuneSliders
-            mechanism="arm"
-            values={ps}
-            theory={theory}
-            editingCustom={src === 'custom'}
-            sourceLabel={src === 'custom' ? t('自訂', 'Custom') : t('理論值', 'Theory')}
-            onEdit={tweak}
-            onResetAll={resetToTheory}
-            units={ARM_UNITS}
-            display={{ cruiseVelocity: R2D, acceleration: R2D }}
-            rotation={{ perRot: 2 * Math.PI, note: t('手臂轉 1 圈 = 2π rad = 360°', 'One arm turn = 2π rad = 360°') }}
-          />
-          {charts && result && (
-            <>
-              <Chart title={t('角度', 'Angle')} x={result.t} series={charts.pos} height={220} yLabel="°" syncKey="arm" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('虛線是 Motion Magic 的軌跡（手臂應該在的角度），實線是手臂真的角度。兩條線貼在一起就是跟得好；0° 是水平、90° 是直立。', 'The dashed line is the Motion Magic profile (where the arm should be) and the solid line is the arm’s real angle. When the two lines overlap, it’s tracking well.')} />
+          {/* 第一張圖跟滑桿放在一起：寬螢幕左右並排，窄螢幕圖黏在上面，拖滑桿時一定看得到結果（決策 166） */}
+          <div className="sim-live">
+            <div className="sim-live-main">
+              {charts && result && (
+                <div className="sim-live-chart">
+                  <Chart title={t('角度', 'Angle')} x={result.t} series={charts.pos} height={220} yLabel="°" syncKey="arm" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('虛線是 Motion Magic 的軌跡（手臂應該在的角度），實線是手臂真的角度。兩條線貼在一起就是跟得好；0° 是水平、90° 是直立。', 'The dashed line is the Motion Magic profile (where the arm should be) and the solid line is the arm’s real angle. When the two lines overlap, it’s tracking well.')} />
+                </div>
+              )}
+              <TuneSliders
+                mechanism="arm"
+                values={ps}
+                theory={theory}
+                editingCustom={src === 'custom'}
+                sourceLabel={src === 'custom' ? t('自訂', 'Custom') : t('理論值', 'Theory')}
+                onEdit={tweak}
+                onResetAll={resetToTheory}
+                units={ARM_UNITS}
+                display={{ cruiseVelocity: R2D, acceleration: R2D }}
+                rotation={{ perRot: 2 * Math.PI, note: t('手臂轉 1 圈 = 2π rad = 360°', 'One arm turn = 2π rad = 360°') }}
+              />
+            </div>
+            {charts && result && (
+              <div className="sim-live-rest stack">
               <Chart title={t('跟隨誤差', 'Following error')} x={result.t} series={charts.err} height={170} yLabel="°" syncKey="arm" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('軌跡減實際角度。正的是落後（手臂還沒到）、負的是超前或衝過頭。停住後應該回到 0 附近。', 'Profile minus actual angle. Positive is lagging (the arm isn’t there yet); negative is ahead or overshooting. After stopping it should return near 0.')} />
               <Chart title={t('角速度', 'Angular velocity')} x={result.t} series={charts.vel} height={170} yLabel="°/s" syncKey="arm" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('虛線是軌跡要的轉速（梯形：加速、等速、減速），實線是真的轉速。', 'The dashed line is the profile’s speed (trapezoid: accelerate, cruise, decelerate) and the solid line is the real speed.')} />
               <Chart title={t('電壓（前饋 + 回授）', 'Voltage (feedforward + feedback)')} x={result.t} series={charts.volt} height={190} yLabel="V" syncKey="arm" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t(`綠線是前饋（${resultGravity === 'constant' ? 'kS + kG（常數，沒有乘 cos θ）' : 'kS + kG·cos θ'} + kV·ω + kA·α，照軌跡事先算好），紅線是回授（P+I+D，看誤差補的）。前饋準的時候紅線幾乎是 0；紅線一直偏同一邊，就是前饋哪裡不對。`, `The green line is feedforward (${resultGravity === 'constant' ? 'kS + kG (constant, not multiplied by cos θ)' : 'kS + kG·cos θ'} + kV·ω + kA·α, computed ahead from the profile) and the red line is feedback (P+I+D, making up the error). With accurate feedforward the red line is almost 0; if it stays on one side, something in the feedforward is off.`)} />
               <Chart title={t('電流', 'Current')} x={result.t} series={charts.cur} height={170} yLabel="A" syncKey="arm" cursorX={pb.idx !== null ? result.t[pb.idx] : null} note={t('每顆馬達的電流。貼著電流限制（真實模型）時馬達已經出全力，調 PID 沒有用，要放慢 Motion Magic。', 'Current per motor. When it’s pinned at the current limit (realistic model) the motor is already at full effort; tuning PID won’t help, so slow down Motion Magic.')} />
-            </>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

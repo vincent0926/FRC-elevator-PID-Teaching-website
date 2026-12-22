@@ -129,7 +129,7 @@ inertia equivalent mass m_A = Σ mᵢ · kᵢ²    (speed ratio squared)`,
           </p>
         </>,
       )}
-      <div style={{ overflowX: 'auto' }}>
+      <div className="scroll-x">
         <table className="tbl" style={{ margin: '8px 0 12px' }}>
         <thead>
           <tr>
@@ -206,7 +206,7 @@ function Motor({ m }: LessonCtx) {
         )}
       </div>
       <p>{t('這三個常數可以從馬達規格表的四個數字（堵轉扭矩、堵轉電流、空轉轉速、空轉電流）算出來：', 'These three constants come from four numbers on the motor spec sheet (stall torque, stall current, free speed, free current):')}</p>
-      <div style={{ overflowX: 'auto' }}>
+      <div className="scroll-x">
         <table className="tbl" style={{ margin: '8px 0 12px' }}>
         <tbody>
           <tr>
@@ -482,7 +482,7 @@ export function compareMoves(m: ElevatorMechanism, ff: FeedforwardResult, cases:
 function CompareTable({ labels, metrics }: { labels: string[]; metrics: ReturnType<typeof compareMoves>['metrics'] }) {
   const cm = (v: number) => `${(v * 100).toFixed(1)} cm`
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div className="scroll-x">
       <table className="tbl" style={{ margin: '8px 0 12px' }}>
         <thead>
           <tr>
