@@ -65,7 +65,7 @@ export function DiagnosisPanel(props: DiagnosisProps<ParameterSet>) {
       hintLookNone: t('看電壓圖的紅線和位置圖：都很乾淨的話，就是沒有問題。', 'Look at the red line on the voltage chart and the position chart: if both are clean, there’s no problem.'),
       applyLabel: t('套用成調參建議值', 'Apply as tuning suggestion'),
       applied: t('已存成「調參建議值」。先到模擬看看改完的樣子，再上機。', 'Saved as “Tuning suggestion”. Preview the change in the sim before going to the robot.'),
-      noChange: t('這不是改參數能解決的，照上面的檢查清單處理機構，再重錄一份日誌。', 'This can’t be fixed by changing gains. Work through the checklist above on the mechanism, then record a new log.'),
+      noChange: t('這不是改一個數字能解決的，照上面的檢查清單處理，再重錄一份日誌。', 'This can’t be fixed by changing one number. Work through the checklist above, then record a new log.'),
       verify: t(
         <>
         <li>把上面建議改的那一個參數，改進機器人專案的程式碼（程式碼才是參數的最終依據）。</li>

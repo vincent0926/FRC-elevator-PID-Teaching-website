@@ -66,8 +66,8 @@ export function ArmCalcPage() {
               kS: ff.kS > 0 ? t('你量到的值（機構資料「馬達」那一欄）', 'Your measured value (the “Motor” section of the mechanism data)') : t('公式算不出，一定要上機量', 'Can’t be calculated; you must measure it on the robot'),
               kI: t('預設 0，穩態誤差先查 kG、零點、負載', 'Default 0; for steady-state error check kG, zero and load first'),
               kD: t('到位後振盪時再加', 'Add it if it oscillates after arriving'),
-              cruise: t(`上限 ${f(ff.maxVelocity * R2D, 0)} °/s 的 75%${ff.frictionIncluded ? '（已扣 kS）' : '（沒扣摩擦）'}`, `75% of the ${f(ff.maxVelocity * R2D, 0)} °/s limit${ff.frictionIncluded ? ' (kS subtracted)' : ' (friction not subtracted)'}`),
-              accel: t(`上限的 75%${ff.frictionIncluded ? '（已扣 kS）' : ''}`, `75% of the limit${ff.frictionIncluded ? ' (kS subtracted)' : ''}`),
+              cruise: !(ff.maxVelocity > 0) ? t('動不了，0.1 只是佔位，不要用', 'can’t move; 0.1 is a placeholder, don’t use it') : t(`上限 ${f(ff.maxVelocity * R2D, 0)} °/s 的 75%${ff.frictionIncluded ? '（已扣 kS）' : '（沒扣摩擦）'}`, `75% of the ${f(ff.maxVelocity * R2D, 0)} °/s limit${ff.frictionIncluded ? ' (kS subtracted)' : ' (friction not subtracted)'}`),
+              accel: !(ff.maxAccelUp > 0) ? t('往上加速不起來，0.1 只是佔位，不要用', 'can’t accelerate up; 0.1 is a placeholder, don’t use it') : t(`上限的 75%${ff.frictionIncluded ? '（已扣 kS）' : ''}`, `75% of the limit${ff.frictionIncluded ? ' (kS subtracted)' : ''}`),
             }}
           />
           <dl className="small arm-derived">

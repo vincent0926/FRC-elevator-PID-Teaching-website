@@ -138,8 +138,8 @@ const FAMILIES: Family[] = [
   { expect: 'kS', make: (p, r) => ({ gains: { ...g0(p), kS: r() < 0.5 ? 0 : between(r, 0.35, 0.5) }, motionMagic: p.motionMagic }) },
   { expect: 'kV', make: (p, r) => ({ gains: { ...g0(p), kV: p.feedforward.kV * pm(r, [0.7, 0.85], [1.15, 1.35]) }, motionMagic: p.motionMagic }) },
   { expect: 'kA', make: (p, r) => ({ gains: { ...g0(p), kA: p.feedforward.kA * pm(r, [0.1, 0.4], [2, 2.6]) }, motionMagic: p.motionMagic }) },
-  // 振盪開始的 kP 大約跟 (kA + kV·τ)/τ² 成正比（τ = 20 ms）：慣性越大、反電動勢阻尼越大，越不容易抖
-  { expect: 'oscillation', make: (p, r) => ({ gains: { ...g0(p), kP: between(r, 1.8, 2.6) * ((p.feedforward.kA + p.feedforward.kV * 0.02) / 0.02 ** 2) }, motionMagic: p.motionMagic, controlPeriod: 0.02 }) },
+  // 振盪開始的 kP 大約跟 (kA + kV·τ)/τ² 成正比（τ = 20 ms）：慣性越大、反電動勢阻尼越大，越不容易抖。2.4 倍以下有的機構停住後根本不抖
+  { expect: 'oscillation', make: (p, r) => ({ gains: { ...g0(p), kP: between(r, 2.6, 3.4) * ((p.feedforward.kA + p.feedforward.kV * 0.02) / 0.02 ** 2) }, motionMagic: p.motionMagic, controlPeriod: 0.02 }) },
 ]
 
 function randomMoves(r: () => number, travel: number): { moves: Move[]; duration: number } {

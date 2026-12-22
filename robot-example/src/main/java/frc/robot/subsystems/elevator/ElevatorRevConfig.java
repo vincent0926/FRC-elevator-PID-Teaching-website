@@ -16,6 +16,8 @@ public final class ElevatorRevConfig {
   public static final double METERS_PER_ROTATION = 0.120009;
   /** SPARK 的 P、I、D 輸出是工作週期（-1～1），增益用這個電壓換算；前饋（kS、kV、kA、kG）本來就是伏特 */
   public static final double NOMINAL_VOLTS = 12.0;
+  /** SPARK 的 kI、kD 用毫秒算（REV 單位表），所以 kI 除以 1000、kD 乘以 1000 */
+  public static final double MS_PER_SECOND = 1000.0;
 
   /** MAXMotion 巡航速度（rps）＝ 1.58265 m/s */
   public static final double CRUISE_VELOCITY = 13.1878;
@@ -31,8 +33,8 @@ public final class ElevatorRevConfig {
     config.closedLoop
         .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
         .p(6.00044 / NOMINAL_VOLTS)
-        .i(0.0 / NOMINAL_VOLTS)
-        .d(0.0 / NOMINAL_VOLTS);
+        .i(0.0 / NOMINAL_VOLTS / MS_PER_SECOND)
+        .d(0.0 / NOMINAL_VOLTS * MS_PER_SECOND);
     config.closedLoop.feedForward
         .kS(0.0)
         .kV(0.596721)

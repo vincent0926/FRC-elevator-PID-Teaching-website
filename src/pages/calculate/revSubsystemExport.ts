@@ -63,7 +63,7 @@ export function revSubsystemFiles(ps: ParameterSet, now = new Date()): RevSubsys
 ## 一定要自己改（程式裡標了 TODO）
 - CAN ID
 - 馬達方向（inverted）和跟隨方向（follow 的第二個參數）：照網站 4F 單元零第 2 步確認
-- P、I、D 的單位：程式假設 SPARK 的 PID 輸出是工作週期（所以網站的 V 增益除以 12），上機前確認
+- P、I、D 的單位：程式假設 SPARK 的 PID 輸出是工作週期（所以網站的 V 增益除以 12），kI、kD 用毫秒算（kI 再除以 1000、kD 再乘以 1000，照 REV 單位表），上機前確認
 - 上機前做完單元零；程式的保護不能取代 Driver Station 的 Disable 與急停
 
 ## 跟 Phoenix 版不一樣的地方

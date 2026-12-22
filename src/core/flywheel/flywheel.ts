@@ -340,6 +340,8 @@ export function simulateFlywheel(mech: FlywheelMechanism, gains: FlywheelGains, 
       if (k >= shotStep[s] && k < shotStep[s] + contactSteps) ballTorque += impulse[s] / CONTACT
     }
 
+    // 記的是這一刻（算這 1 ms 之前）的轉速：球碰到輪子那一刻還沒被拖慢
+    const start = w
     let current = 0
     for (let j = 0; j < SUBSTEPS; j++) {
       let i = (u - (w * G) / mot.Kv) / mot.R
@@ -358,7 +360,7 @@ export function simulateFlywheel(mech: FlywheelMechanism, gains: FlywheelGains, 
 
     out.t[k] = t
     out.ref[k] = ref
-    out.vel[k] = w
+    out.vel[k] = start
     out.volt[k] = u
     out.ff[k] = ff
     out.fb[k] = fb

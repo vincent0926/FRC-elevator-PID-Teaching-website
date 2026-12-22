@@ -79,7 +79,7 @@ export interface Plateau {
   /** 每秒在平均值上下來回幾次 */
   swings: number
   swingSize: number
-  /** 到速後最多衝過平均值多少 rad/s（只看從低轉速爬上來的那一下） */
+  /** 到速後最多衝過目標多少 rad/s（只看從低轉速爬上來的那一下）。不跟平均比：積分放得慢時平均也被拉高 */
   overshoot: number
   dips: Dip[]
 }
@@ -168,9 +168,9 @@ export function findPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
       dips.push({ start: time[Math.max(i0, s - 1)], end: e <= i1 ? time[e] : null, depth, pinned: pins >= n / 2 })
       i = e
     }
-    const firstDip = dips.length ? dips[0].start : Infinity
+    // 射球只會讓轉速變低，所以整段的最高點就是衝過頭的量
     let over = 0
-    for (let i = arrive; i <= i1 && time[i] < firstDip; i++) over = Math.max(over, vel[i] - level)
+    for (let i = i0; i <= i1; i++) over = Math.max(over, vel[i] - r)
     const dur = Math.max(time[i1] - time[arrive], 0.02)
     out.push({
       t0: time[i0],

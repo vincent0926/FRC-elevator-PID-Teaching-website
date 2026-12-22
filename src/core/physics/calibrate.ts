@@ -1,4 +1,4 @@
-import { ols, savitzkyGolayDerivative } from '../analysis/regression'
+import { ols, savitzkyGolayDerivative, savitzkyGolayMatch } from '../analysis/regression'
 import { PHASES, segment } from '../analysis/segment'
 import type { FeedforwardResult } from '../feedforward'
 import type { AlignedLog } from '../log/fieldMap'
@@ -53,9 +53,12 @@ export interface CalibrationResult {
 export const CALIBRATION_RMS_LIMIT = 0.01
 
 const OFF = PHASES.indexOf('off')
-const TRANSITION = PHASES.indexOf('transition')
 
-export function fitPlantFromLog(log: AlignedLog): PlantFitResult | null {
+/**
+ * prior：理論值。日誌分不出來的部分（速度都一樣時 kS 和 kV、加速段太短時 kA）會往理論值靠；
+ * 分得出來時資料的份量大得多，幾乎不影響。
+ */
+export function fitPlantFromLog(log: AlignedLog, prior?: { kV: number; kA: number }): PlantFitResult | null {
   const { t, cols } = log
   const u = cols.appliedVolts
   const v = cols.velocity
@@ -68,12 +71,25 @@ export function fitPlantFromLog(log: AlignedLog): PlantFitResult | null {
   const use = new Uint8Array(n)
   for (let i = 0; i < n; i++) {
     const vmax = supply && Number.isFinite(supply[i]) ? supply[i] : 12
-    // 移動中、不在相位交界（加速度跳變處 SG 會糊）、沒飽和
-    if (seg.phase[i] === OFF || seg.phase[i] === TRANSITION) continue
-    if (Math.abs(v[i]) < vTh || !Number.isFinite(acc[i]) || !Number.isFinite(u[i]) || Math.abs(u[i]) > vmax - 0.3) continue
+    // 移動中、沒飽和（加減速交界也能用：每一欄都過同一個平滑視窗）
+    if (seg.phase[i] === OFF) continue
+    if (Math.abs(v[i]) < vTh || !Number.isFinite(u[i]) || Math.abs(u[i]) > vmax - 0.3) continue
     use[i] = 1
   }
-  const fit = ols([Float64Array.from(v, Math.sign), new Float64Array(n).fill(1), v, acc], u, use)
+  const m = (x: ArrayLike<number>) => savitzkyGolayMatch(t, x, 0.12, use)
+  const cols4 = [m(Float64Array.from(v, Math.sign)), m(new Float64Array(n).fill(1)), m(v), acc]
+  const y = m(u)
+  const all = (k: number) => new Uint8Array(k).fill(1)
+  let fit = ols(cols4, y, all(n))
+  if (fit && prior) {
+    // 用「多一筆觀測」的方式加進去：kS 0.2 ± 0.2 V、kV 理論 ± 15%、kA 理論 ± 50%。
+    // 相鄰的樣本誤差是相關的，實際資訊比筆數少，所以雜訊放大 5 倍再算份量
+    const sd = 5 * Math.max(fit.sigma, 0.005)
+    const p: [number, number, number][] = [[0, 0.2, 0.2], [2, prior.kV, 0.15 * prior.kV], [3, prior.kA, 0.5 * prior.kA]]
+    const ext = (c: Float64Array, j: number) => Float64Array.from([...c, ...p.map(([k, , w]) => (k === j ? sd / w : 0))])
+    const r = ols(cols4.map(ext), Float64Array.from([...y, ...p.map(([, x, w]) => (x * sd) / w)]), all(n + p.length))
+    if (r) fit = { ...r, r2: fit.r2, n: fit.n }
+  }
   if (!fit) return null
   return { kS: fit.coef[0], kG: fit.coef[1], kV: fit.coef[2], kA: fit.coef[3], r2: fit.r2, n: fit.n }
 }
@@ -115,7 +131,7 @@ export function replayLog(log: AlignedLog, plant: PlantParams): ReplayResult {
 }
 
 export function calibrate(log: AlignedLog, mechanism: ElevatorMechanism, ff: FeedforwardResult): CalibrationResult | null {
-  const fit = fitPlantFromLog(log)
+  const fit = fitPlantFromLog(log, ff)
   if (!fit) return null
   const problems: string[] = []
   if (fit.r2 < 0.9) problems.push(t(`擬合 R² 只有 ${fit.r2.toFixed(2)}：電壓和速度、加速度的關係不穩定，可能是機構卡住或資料有雜訊。`, `Fit R² is only ${fit.r2.toFixed(2)}: the relationship between voltage, velocity and acceleration is unstable; the mechanism may be binding or the data noisy.`))

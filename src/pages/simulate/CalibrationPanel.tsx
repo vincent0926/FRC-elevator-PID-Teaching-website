@@ -31,8 +31,8 @@ export function CalibrationPanel({ onApply }: { onApply: (c: Calibration) => voi
       mechanism,
       ff,
       gains: { ...theory.feedforward, ...theory.feedback, kS: f },
-      // 加速度放慢，50 Hz 的日誌才抓得到加速段
-      motionMagic: { cruiseVelocity: theory.motionMagic.cruiseVelocity * 0.6, acceleration: theory.motionMagic.acceleration * 0.4 },
+      // 加速度放慢（加速段至少 0.2 s），50 Hz 的日誌才抓得到
+      motionMagic: { cruiseVelocity: theory.motionMagic.cruiseVelocity * 0.6, acceleration: Math.min(theory.motionMagic.acceleration * 0.4, theory.motionMagic.cruiseVelocity * 0.6 / 0.2) },
       plant: { realistic: true, kGScale: h.kGScale, kVScale: h.kVScale, kAScale: h.kAScale, frictionKs: f },
       seed: Math.floor(Math.random() * 1e9),
     })
@@ -90,12 +90,14 @@ export function CalibrationPanel({ onApply }: { onApply: (c: Calibration) => voi
           [
             '只擬合重力（kG）、kV、等效質量（kA）、摩擦（kS，往上往下當成一樣）四個數；齒輪箱效率、隨高度變化的力會被混進這四個數裡。',
             '擬合用的是這份日誌移動過的範圍和速度，範圍外（例如更快的 Motion Magic）是外插。',
+            '日誌分不出來的部分（加速段太短時的 kA、速度都一樣時的 kV 和摩擦）會往理論值靠。想校得準，錄的時候加速度調低，讓加速段至少 0.2 秒。',
             '重播用日誌記錄的輸出電壓（50 Hz 零階保持），兩筆之間的變化看不到。',
             '位置誤差 < 1 cm 只代表「這份日誌」對得上，不代表每一次都對。',
           ],
           [
             'Only four numbers are fitted: gravity (kG), kV, equivalent mass (kA) and friction (kS, same up and down); gearbox efficiency and height-dependent forces get folded into these four.',
             'The fit uses the range and speeds this log moved through; anything outside that (e.g. faster Motion Magic) is extrapolation.',
+            'Parts the log can’t separate (kA when acceleration is too short, kV and friction when velocity never changes) are pulled toward theory. For a better calibration, record with lower acceleration so each acceleration lasts at least 0.2 s.',
             'Replay uses the logged output voltage (50 Hz zero-order hold), so changes between samples aren’t visible.',
             'A position error < 1 cm only means this log matches, not that every run will.',
           ],

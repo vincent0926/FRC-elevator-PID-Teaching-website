@@ -58,10 +58,7 @@ export function usePlayback<R extends { t: Float64Array }>(result: R | null): Pl
     play: () => {
       if (!result) return
       const last = result.t.length - 1
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        setState({ of: result, idx: last, playing: false })
-        return
-      }
+      // 開了「減少動態效果」也照播：這是使用者自己按的內容，不是裝飾動畫（決策 173）；不想看動的可以拖時間軸
       run(idx === null || idx >= last ? 0 : idx, speed)
     },
     pause: () => {
