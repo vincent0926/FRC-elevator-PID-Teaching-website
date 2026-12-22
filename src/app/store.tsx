@@ -13,7 +13,7 @@ import { countEvent } from './telemetry'
 
 export type PageId = 'home' | 'calc' | 'tune' | 'sim' | 'learn' | 'guide' | 'lessons'
 export const PAGES: PageId[] = ['home', 'calc', 'tune', 'sim', 'learn', 'guide', 'lessons']
-/** 網站的三條線：電梯、手臂、射球飛輪（只有 3F 模擬）。null = 還沒選（每次進站都要選，同一個分頁重新整理不用重選） */
+/** 網站的三條線：電梯、手臂、射球飛輪。null = 還沒選（每次進站都要選，同一個分頁重新整理不用重選） */
 export type Track = 'elevator' | 'arm' | 'flywheel'
 
 interface Store {

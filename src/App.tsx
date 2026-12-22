@@ -7,7 +7,7 @@ import { loadSession, saveSession } from './storage/local'
 import { Shell } from './app/Shell'
 import { useStore } from './app/store'
 import { countView } from './app/telemetry'
-import { pageTitle } from './app/pageTitle'
+import { pageTitle, visiblePage } from './app/pageTitle'
 import { t } from './core/lang'
 
 /**
@@ -33,6 +33,8 @@ const ArmLearnPage = page(() => import('./pages/arm/ArmLearnPage').then((m) => m
 const GuidePage = page(() => import('./pages/guide/GuidePage').then((m) => m.GuidePage))
 const FlywheelSimPage = page(() => import('./pages/flywheel/FlywheelSimPage').then((m) => m.FlywheelSimPage))
 const FlywheelCalcPage = page(() => import('./pages/flywheel/FlywheelCalcPage').then((m) => m.FlywheelCalcPage))
+const FlywheelTuningPage = page(() => import('./pages/flywheel/FlywheelTuningPage').then((m) => m.FlywheelTuningPage))
+const FlywheelLearnPage = page(() => import('./pages/flywheel/FlywheelLearnPage').then((m) => m.FlywheelLearnPage))
 const ArmLessonsPage = page(() => import('./pages/lessons/LessonsPage').then((m) => m.ArmLessonsPage))
 const ElevatorLessonsPage = page(() => import('./pages/lessons/LessonsPage').then((m) => m.ElevatorLessonsPage))
 const FlywheelLessonsPage = page(() => import('./pages/lessons/LessonsPage').then((m) => m.FlywheelLessonsPage))
@@ -51,7 +53,7 @@ export default function App() {
   // 從課程連結、分享連結直接進機構的人已經在網站裡了，之後按「換機構」不用再看進站畫面
   const [splash, setSplash] = useState(() => track === null && loadSession('splashSeen') !== '1')
   // 匿名使用統計：進站畫面、選機構、每個機構的每一層（射球飛輪沒有的樓層算 1F，跟畫面一樣）
-  const viewPage = track === 'flywheel' && !['sim', 'calc', 'lessons'].includes(page) ? 'calc' : page
+  const viewPage = visiblePage(track, page)
   useEffect(() => {
     countView(track, track ? viewPage : splash ? 'splash' : 'chooser')
   }, [track, viewPage, splash])
@@ -110,8 +112,14 @@ function Floors() {
 
 function Floor() {
   const { page, track } = useStore()
-  // 射球飛輪只有 1F、3F 和教學關卡：停在其他樓層（例如深層連結）就顯示 1F
-  if (track === 'flywheel') return page === 'sim' ? <FlywheelSimPage /> : page === 'lessons' ? <FlywheelLessonsPage /> : <FlywheelCalcPage />
+  if (track === 'flywheel') {
+    if (page === 'sim') return <FlywheelSimPage />
+    if (page === 'tune') return <FlywheelTuningPage />
+    if (page === 'learn') return <FlywheelLearnPage />
+    if (page === 'lessons') return <FlywheelLessonsPage />
+    // 沒有總覽和使用說明：停在那裡（例如深層連結）就顯示 1F
+    return <FlywheelCalcPage />
+  }
   if (page === 'guide') return <GuidePage />
   if (track === 'arm') {
     if (page === 'calc') return <ArmCalcPage />

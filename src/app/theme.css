@@ -355,7 +355,8 @@ label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font
 .checks { list-style: none; padding: 0; margin: 0 }
 .checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 8px; padding: 8px 0; border-top: 1px solid var(--line-2); font-size: 13.5px }
 .checks li:first-child { border-top: 0 }
-.checks .st { font-weight: 700; text-align: center }
+/* 狀態記號也叫 warn，要蓋掉上面 .warn 提示框的外框和底色 */
+.checks .st { font-weight: 700; text-align: center; margin: 0; padding: 0; border: 0; background: none; font-size: inherit }
 .st.pass { color: var(--green) } .st.warn { color: var(--amber) } .st.fail { color: var(--red) } .st.skip { color: var(--ink-3) }
 .checks button.linkbtn { font-size: 12.5px }
 .issue { border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 10px 12px; margin-top: 10px; background: var(--panel-2) }

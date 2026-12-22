@@ -9,8 +9,6 @@ import { RevNote } from '../../components/RevCode'
 import {
   computeFlywheelFeedforward,
   DEFAULT_LIMIT_FRACTION,
-  DEFAULT_FLYWHEEL_SPEC,
-  DEFAULT_KNOBS,
   flywheelFailures,
   flywheelMetrics,
   shotOutcomes,
@@ -25,7 +23,6 @@ import {
   type FlywheelGains,
   type FlywheelMechanism,
   type FlywheelKnobs,
-  type FlywheelSpec,
   type ShotPlan,
   angleFromTurret,
   turretDeg,
@@ -35,7 +32,8 @@ import { FLYWHEEL_PRESETS, GAIN_ROWS, gainRange, missText, moveMissText, yawText
 import { FlywheelView } from './FlywheelView'
 import { MoveView } from './MoveView'
 import { BallFields, distanceHint, FROM_LABEL, GoalDistanceField, GoalPresets, MechFields, TurretFields } from './FlywheelForms'
-import { loadFlywheelStyle, SHAPES, useFlywheelMechanism, useMoveSettings, useSanitized, useRpsLimit, useShotPlan, type MoveSettings } from './flywheelStore'
+import { flywheelLogFromSim, simulateTuningRun } from '../../core/flywheel/log'
+import { loadFlywheelStyle, sendFlywheelLog, SHAPES, useCustomGains, useFlywheelKnobs, useFlywheelSpec, useFlywheelMechanism, useMoveSettings, useSanitized, useRpsLimit, useShotPlan, type MoveSettings } from './flywheelStore'
 import { t } from '../../core/lang'
 import { SERIES_STYLE } from '../../components/seriesStyle'
 
@@ -87,16 +85,15 @@ function ShotSim({
 }) {
   const [brand, setBrand] = useSanitized<{ brand: 'phoenix' | 'rev' }>('flywheel-brand', { brand: 'phoenix' }, (v) => v.brand === 'phoenix' || v.brand === 'rev')
   const { go } = useStore()
-  const [knobs, setKnobs] = useSanitized<FlywheelKnobs>('flywheel:knobs', DEFAULT_KNOBS)
-  const [spec, setSpec] = useSanitized<FlywheelSpec>('flywheel:spec', DEFAULT_FLYWHEEL_SPEC)
+  const [knobs, setKnobs] = useFlywheelKnobs()
+  const [spec, setSpec] = useFlywheelSpec()
   const ff = useMemo(() => computeFlywheelFeedforward(mech), [mech])
   const theory = useMemo(() => theoryGains(ff), [ff])
   const [limit, setLimit] = useRpsLimit()
   const maxWheel = wheelLimit(ff.freeSpeed, limit.rps)
   // 有填轉速上限，而且比馬達做得到的低
   const userLimit = limit.rps > 0 && limit.rps * TAU < ff.freeSpeed * DEFAULT_LIMIT_FRACTION
-  // null = 跟著理論值（改機構資料時一起變）
-  const [custom, setCustom] = useSanitized<{ gains: FlywheelGains | null }>('flywheel:gains', { gains: null }, (g) => g.gains === null || GAIN_ROWS.every(({ k }) => Number.isFinite(g.gains?.[k])))
+  const [custom, setCustom] = useCustomGains()
   const gains = custom.gains ?? theory
   const [preset, setPreset] = useState<string | null>(null)
 
@@ -402,6 +399,20 @@ function ShotSim({
                     {p.title}
                   </button>
                 ))}
+              </div>
+              <div className="row" style={{ marginBottom: 10 }}>
+                <button
+                  className="btn small"
+                  type="button"
+                  onClick={() => {
+                    // 目標太接近上限時錄出來只會是飽和，還是照實送：2F 會說目標太高
+                    sendFlywheelLog({ log: flywheelLogFromSim(simulateTuningRun({ mech, gains, knobs, target: maxTarget, ballMass: plan.ballMass }), mech.motorCount), gains })
+                    go('tune')
+                  }}
+                >
+                  {t('送到 2F 調參建議', 'Send to 2F tuning advice')}
+                </button>
+                <span className="small muted">{t('用這組參數錄一份兩種轉速的模擬日誌', 'Records a simulated two-speed log with these gains')}</span>
               </div>
               {preset && <p className="small">{FLYWHEEL_PRESETS.find((p) => p.id === preset)!.note}</p>}
               <div className="tune-groups">

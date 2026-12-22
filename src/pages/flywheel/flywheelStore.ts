@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { MOTOR_SPECS } from '../../core/motors'
-import { DEFAULT_FLYWHEEL, DEFAULT_PLAN, DISTANCE_FROM, HUB_TAG_TO_CENTER, type FlywheelMechanism, type ShotPlan } from '../../core/flywheel/flywheel'
+import { DEFAULT_FLYWHEEL, DEFAULT_FLYWHEEL_SPEC, DEFAULT_KNOBS, DEFAULT_PLAN, DISTANCE_FROM, HUB_TAG_TO_CENTER, type FlywheelGains, type FlywheelKnobs, type FlywheelMechanism, type FlywheelSpec, type ShotPlan } from '../../core/flywheel/flywheel'
 import { loadJson, loadSession, saveJson, saveSession } from '../../storage/local'
-import { sanitized, usePersisted } from '../../storage/usePersisted'
+import type { FlywheelLog } from '../../core/flywheel/log'
+import { isBoolArray, sanitized, usePersisted } from '../../storage/usePersisted'
 import { t } from '../../core/lang'
 
 /**
@@ -14,6 +15,34 @@ import { t } from '../../core/lang'
 export const useSanitized = <T extends object>(key: string, fallback: T, check?: (v: T) => boolean) => usePersisted<T>(key, fallback, { parse: sanitized(fallback, check) })
 
 export const useFlywheelMechanism = () => useSanitized<FlywheelMechanism>('flywheel:mechanism', DEFAULT_FLYWHEEL, (m) => m.motor in MOTOR_SPECS && (m.back === 'hood' || m.back === 'rollers'))
+export const useFlywheelKnobs = () => useSanitized<FlywheelKnobs>('flywheel:knobs', DEFAULT_KNOBS)
+export const useFlywheelSpec = () => useSanitized<FlywheelSpec>('flywheel:spec', DEFAULT_FLYWHEEL_SPEC)
+/** 自訂參數（3F 的滑桿、2F 套用建議、4F 量到的 kS／kV 都存這裡）；null = 跟著理論值，改機構資料時一起變 */
+export const useCustomGains = () =>
+  useSanitized<{ gains: FlywheelGains | null }>('flywheel:gains', { gains: null }, (g) => g.gains === null || (['kS', 'kV', 'kA', 'kP', 'kI', 'kD'] as const).every((k) => Number.isFinite(g.gains?.[k])))
+/** 4F 單元零打勾 */
+export const useFlywheelUnit0 = () => usePersisted<boolean[]>('flywheel:unit0', [], { parse: (v) => (isBoolArray(v) ? v : undefined) })
+
+/** 2F 調參歷程 */
+export interface FlywheelRound {
+  at: string
+  logName: string
+  issue: string
+  change: string
+}
+const isRound = (r: unknown): r is FlywheelRound => typeof r === 'object' && r !== null && (['at', 'logName', 'issue', 'change'] as const).every((k) => typeof (r as Record<string, unknown>)[k] === 'string')
+export const useFlywheelRounds = () => usePersisted<FlywheelRound[]>('flywheel:rounds', [], { parse: (v) => (Array.isArray(v) ? v.filter(isRound) : undefined) })
+
+/** 3F 送到 2F 的模擬日誌：只在記憶體，2F 讀走就清掉 */
+export interface FlywheelHandoff {
+  log: FlywheelLog
+  gains: FlywheelGains
+}
+let handoff: FlywheelHandoff | null = null
+export const sendFlywheelLog = (h: FlywheelHandoff) => void (handoff = h)
+export const peekFlywheelLog = () => handoff
+export const clearFlywheelLog = () => void (handoff = null)
+
 /** 舊版存的發數比新預設少（v0.21 以前預設 3 發），改成新預設；只做一次，之後照使用者設定 */
 const PLAN_VERSION = 2
 function migratePlan() {
