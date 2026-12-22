@@ -136,21 +136,34 @@ export function missingRequired(map: FieldMapping): RoleDef[] {
   return ROLES.filter((r) => r.required && !map[r.key].entry)
 }
 
+/** AdvantageKit 每個週期都會寫一筆的欄位，拿來當時間軸 */
+export const CYCLE_ENTRY = '/Timestamp'
+
+/**
+ * 時間軸：AdvantageKit 只在數值改變時寫入，機構停住時位置不會有新紀錄，
+ * 只用位置欄位的時間會把停住的那幾秒當成掉資料（決策 182）。有每個週期的時間就用它，沒有才用主欄位的。
+ */
+export function timeBase(series: Map<string, Series>, main: Series): Float64Array {
+  const cycle = series.get(CYCLE_ENTRY)?.t
+  if (!cycle || cycle.length < main.t.length) return main.t
+  return cycle.filter((x) => x >= main.t[0])
+}
+
 export interface AlignedLog {
-  /** 時間（s），以位置欄位的時間戳為準 */
+  /** 時間（s），見 timeBase */
   t: Float64Array
   cols: Partial<Record<RoleKey, Float64Array>>
 }
 
 /**
- * 以位置欄位的時間為基準，其他欄位用零階保持對齊。
+ * 所有欄位用零階保持對齊到同一條時間軸（timeBase）。
  * AdvantageKit 只在數值改變時寫入，所以不能用內插，要用「上一筆的值」。
  */
 export function alignSeries(series: Map<string, Series>, map: FieldMapping): AlignedLog {
   const posName = map.position.entry
   const base = posName ? series.get(posName) : undefined
   if (!base) throw new Error(t('缺少位置欄位，無法對齊', 'Missing the position field, so the data can’t be aligned'))
-  const time = base.t
+  const time = timeBase(series, base)
   const cols: Partial<Record<RoleKey, Float64Array>> = {}
   for (const r of ROLES) {
     const m = map[r.key]
@@ -163,6 +176,12 @@ export function alignSeries(series: Map<string, Series>, map: FieldMapping): Ali
       out[i] = s.t[j] <= time[i] ? s.v[j] * m.scale : NaN
     }
     cols[r.key] = out
+  }
+  // SPARK 不回報回授、前饋各多少伏特，範例程式記的是 0：當成沒有這兩欄，讓分析改用輸出電壓反推（決策 185）
+  const zero = (x?: Float64Array) => !x || x.every((v) => !v)
+  if (zero(cols.closedLoopOutput) && zero(cols.feedforwardOutput) && !zero(cols.appliedVolts)) {
+    delete cols.closedLoopOutput
+    delete cols.feedforwardOutput
   }
   return { t: time, cols }
 }

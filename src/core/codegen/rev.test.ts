@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import armSub from '../../../robot-example/src/main/java/frc/robot/subsystems/arm/Arm.java?raw'
+import elevatorSub from '../../../robot-example/src/main/java/frc/robot/subsystems/elevator/Elevator.java?raw'
 import { computeArmFeedforward } from '../arm/feedforward'
 import { DEFAULT_ARM, type ArmParameterSet } from '../../schema/armParameterSet'
 import type { ParameterSet } from '../../schema/parameterSet'
@@ -98,5 +100,18 @@ describe('REV SPARK 輸出', () => {
     const plain = revFlywheelJava(base, mech, { noReverse: false, statorLimit: 0 } as never, { accel: 0, target: 400 } as never)
     expect(plain).toContain('ControlType.kVelocity')
     expect(plain).not.toContain('smartCurrentLimit')
+  })
+})
+
+describe('allowedProfileError（決策 180）', () => {
+  // 「偏離多少就重新產生軌跡」：比保護小的話，跟得上的移動也會一直重來，保護也永遠不會觸發
+  it('比子系統的跟隨誤差保護大', () => {
+    const e = Number(/allowedProfileError\(([\d.]+) \/ METERS/.exec(revElevatorJava(elevator(), NOW))![1])
+    const a = Number(/allowedProfileError\(([\d.]+) \/ 360/.exec(revArmJava(arm, NOW))![1])
+    expect(e).toBeGreaterThan(Number(/MAX_FOLLOWING_ERROR_METERS = ([\d.]+)/.exec(elevatorSub)![1]))
+    expect(a).toBeGreaterThan(Number(/MAX_FOLLOWING_ERROR_RAD = Math\.toRadians\(([\d.]+)\)/.exec(armSub)![1]))
+  })
+  it('沒下過目標（剛 Enable、SysId 之後）不檢查跟隨誤差', () => {
+    for (const f of [elevatorSub, armSub]) expect(f).toContain('boolean followingBad = goalActive &&')
   })
 })

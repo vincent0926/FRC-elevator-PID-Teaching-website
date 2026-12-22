@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { buildTheory } from '../../app/elevatorStore'
 import { computeFeedforward } from '../../core/feedforward'
+import { FRC_MOTORS, motorModel } from '../../core/motors'
 import { DEFAULT_MECHANISM } from '../../schema/parameterSet'
 import { readZip } from '../../core/codegen/zip'
-import { setConstant, subsystemFiles, subsystemZip } from './subsystemExport'
+import { homingStallAmps, setConstant, stallAmps, subsystemFiles, subsystemZip } from './subsystemExport'
 
 const m = { ...DEFAULT_MECHANISM, travel: 1.5, statorCurrentLimit: 55 }
 const ps = buildTheory(m, computeFeedforward(m), 0.5)
@@ -40,5 +41,18 @@ describe('下載完整子系統', () => {
 
   it('範例程式常數改名時要報錯，不能默默輸出沒改到的檔案', () => {
     expect(() => setConstant('double X = 1.0;', 'NOT_THERE', 2)).toThrow()
+  })
+})
+
+describe('失速、歸零的電流門檻（決策 181）', () => {
+  it('失速門檻一定低於電流限制，不然永遠不會觸發', () => {
+    for (const lim of [20, 30, 40, 60, 80, 120]) expect(stallAmps(lim)).toBeLessThan(lim)
+    expect(stallAmps(80)).toBe(50)
+  })
+  it('歸零門檻低於 1 V 的堵轉電流', () => {
+    for (const { id } of FRC_MOTORS) {
+      expect(homingStallAmps(id, 60)).toBeLessThan(1 / motorModel(id).R)
+      expect(homingStallAmps(id, 60)).toBeGreaterThan(3)
+    }
   })
 })

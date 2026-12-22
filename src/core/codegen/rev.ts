@@ -13,6 +13,9 @@ import { t } from '../lang'
  * 要上機確認的地方（單位照 REV 文件，沒有真機測過）：
  * - kS、kV、kA、kG、kCos 是伏特；SPARK 的 P、I、D 輸出是工作週期（-1～1），所以除以 NOMINAL_VOLTS（12 V）。
  * - kI 的單位是工作週期/(圈·ms)、kD 是工作週期·ms/圈（REV 文件 closed-loop/units），所以 kI 再除以 1000、kD 乘以 1000。
+ * - REVLib 2026 的電腦模擬（SparkSim）把 kI、kD 當成「每秒」算，跟單位表差 1000 倍；不要照模擬結果改這裡（決策 180）。
+ * - allowedProfileError 是「偏離軌跡多少就重新產生軌跡」，不是到位誤差。要比子系統的跟隨誤差保護（10 cm、10°）大，
+ *   不然軌跡會一直從目前位置重來：不但會振盪，跟隨誤差保護也永遠不會觸發（決策 180）。
  * - 速度單位照 encoder 的 velocityConversionFactor，所以 MAXMotion 的巡航速度、加速度也是 rps、rps/s。
  */
 
@@ -94,7 +97,7 @@ ${
     config.closedLoop.maxMotion
         .cruiseVelocity(CRUISE_VELOCITY)
         .maxAcceleration(ACCELERATION)
-        .allowedProfileError(0.002 / METERS_PER_ROTATION); // ${t('到位誤差 2 mm', 'position tolerance 2 mm')}
+        .allowedProfileError(0.15 / METERS_PER_ROTATION); // ${t('偏離軌跡超過 15 cm 才重新產生軌跡（不是到位誤差）；設太小軌跡會一直重來，電梯會抖', 'regenerate the profile only when more than 15 cm off it (not a position tolerance); too small and the profile keeps restarting and the elevator shakes')}
     return config;
   }
 
@@ -158,7 +161,7 @@ public final class ArmRevConfig {
     config.closedLoop.maxMotion
         .cruiseVelocity(CRUISE_VELOCITY)
         .maxAcceleration(ACCELERATION)
-        .allowedProfileError(Math.toRadians(1.0) / (2 * Math.PI)); // ${t('到位誤差 1°', 'position tolerance 1°')}
+        .allowedProfileError(15.0 / 360.0); // ${t('偏離軌跡超過 15° 才重新產生軌跡（不是到位誤差）；設太小軌跡會一直重來，手臂會抖', 'regenerate the profile only when more than 15° off it (not a position tolerance); too small and the profile keeps restarting and the arm shakes')}
     return config;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignSeries, missingRequired, parseFieldMapping, suggestMapping } from './fieldMap'
+import { alignSeries, CYCLE_ENTRY, missingRequired, parseFieldMapping, suggestMapping } from './fieldMap'
 import type { Series, WpilogEntryInfo } from './reader'
 
 const e = (name: string, type = 'double'): WpilogEntryInfo => ({ name, type, metadata: '', count: 10, firstTimestamp: 0, lastTimestamp: 1 })
@@ -91,5 +91,27 @@ describe('parseFieldMapping：瀏覽器存的欄位對應', () => {
     expect(parseFieldMapping('abc')).toBeUndefined()
     expect(parseFieldMapping(null)).toBeUndefined()
     expect(parseFieldMapping([])).toBeUndefined()
+  })
+})
+
+describe('AdvantageKit 只在數值改變時寫入（決策 182、185）', () => {
+  const s = (name: string, t: number[], v: number[]): [string, Series] => [name, { name, type: 'double', t: Float64Array.from(t), v: Float64Array.from(v) }]
+  const cycle = Array.from({ length: 11 }, (_, i) => i * 0.02)
+  const map = suggestMapping(['/Elevator/PositionMeters', '/Elevator/AppliedVolts', '/Elevator/ClosedLoopOutputVolts', '/Elevator/ClosedLoopFeedForwardVolts'].map((name) => ({ name, type: 'double', metadata: '', count: 2, firstTimestamp: 0, lastTimestamp: 1 })))
+  const pos = s('/Elevator/PositionMeters', [0.02, 0.18], [0.5, 0.6])
+  it('有每個週期的時間就用它當時間軸，停住的那段才不會變成空檔', () => {
+    const log = alignSeries(new Map([s(CYCLE_ENTRY, cycle, cycle), pos]), map)
+    expect(Array.from(log.t)).toEqual(cycle.slice(1))
+    expect(log.cols.position![7]).toBe(0.5)
+    expect(log.cols.position![8]).toBe(0.6)
+  })
+  it('沒有就用位置欄位的時間', () => {
+    expect(Array.from(alignSeries(new Map([pos]), map).t)).toEqual([0.02, 0.18])
+  })
+  it('SPARK 的回授、前饋都是 0：當成沒有這兩欄；有一欄不是 0 就保留', () => {
+    const u = s('/Elevator/AppliedVolts', [0], [3])
+    const z = [s('/Elevator/ClosedLoopOutputVolts', [0], [0]), s('/Elevator/ClosedLoopFeedForwardVolts', [0], [0])]
+    expect(alignSeries(new Map([pos, u, ...z]), map).cols.closedLoopOutput).toBeUndefined()
+    expect(alignSeries(new Map([pos, u, z[0], s('/Elevator/ClosedLoopFeedForwardVolts', [0], [3])]), map).cols.closedLoopOutput).toBeDefined()
   })
 })

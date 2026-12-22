@@ -4,6 +4,7 @@ import static edu.wpi.first.units.Units.Second;
 import static edu.wpi.first.units.Units.Seconds;
 import static edu.wpi.first.units.Units.Volts;
 
+import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
@@ -29,7 +30,10 @@ public class Elevator extends SubsystemBase {
   private static final double SYSID_MAX_METERS = 1.05;
   // 歸零：用很小的電壓往下碰擋，電流升高而且停住就是到底了
   private static final double HOMING_VOLTS = -1.0;
-  private static final double HOMING_STALL_AMPS = 20.0;
+  // 要比 −1 V 堵轉的電流（1 V ÷ 馬達電阻）小：Kraken X60 約 30 A、Falcon 500 約 21 A、NEO 只有約 9 A
+  private static final double HOMING_STALL_AMPS = 18.0;
+  /** 要連續停住這麼久才算到底：剛給電還沒動的那一瞬間也是「有電流、沒速度」 */
+  private static final double HOMING_STALL_SEC = 0.15;
   private static final double HOMING_TIMEOUT_SEC = 3.0;
 
   private final ElevatorIO io;
@@ -42,10 +46,14 @@ public class Elevator extends SubsystemBase {
   private double goalMeters = 0.0;
   private double faultSince = Double.NaN;
   private boolean safetyStopped = false;
-  /** 開迴路動作中（SysId、歸零）：沒有軌跡可以比，跳過跟隨誤差保護 */
+  /** 正在執行位置指令（Motion Magic）。沒有指令時控制器回報的參考位置是 0，不能拿來比跟隨誤差 */
+  private boolean goalActive = false;
+  /** 開迴路動作中（SysId、歸零） */
   private boolean openLoopActive = false;
   /** 歸零後軟體限位沒寫回去：一直停住並重試，成功才解除 */
   private boolean softLimitsDisabled = false;
+  private final Debouncer hardStop = new Debouncer(HOMING_STALL_SEC);
+  private boolean atHardStop = false;
   private final SysIdRoutine sysId;
 
   public Elevator(ElevatorIO io) {
@@ -71,18 +79,24 @@ public class Elevator extends SubsystemBase {
     io.updateInputs(inputs);
     Logger.processInputs("Elevator", inputs);
     disconnected.set(!inputs.connected);
+    atHardStop =
+        hardStop.calculate(
+            openLoopActive && Math.abs(inputs.statorCurrentAmps) > HOMING_STALL_AMPS && Math.abs(inputs.velocityMetersPerSec) < 0.01);
 
     if (DriverStation.isDisabled()) {
       safetyStopped = false;
       faultSince = Double.NaN;
       goalMeters = inputs.positionMeters;
+      // Disable 時取消位置指令：不然重新 Enable 時馬達控制器會自己繼續跑上一個目標
+      if (goalActive) io.stop();
+      goalActive = false;
     }
     if (softLimitsDisabled && !openLoopActive) softLimitsDisabled = !io.setSoftLimitsEnabled(true);
     softLimitsLost.set(softLimitsDisabled && !openLoopActive);
     if (softLimitsDisabled && !openLoopActive) safetyStopped = true;
 
-    // SysId 用開迴路電壓，沒有軌跡可以比，只檢查失速
-    boolean followingBad = !openLoopActive && Math.abs(inputs.closedLoopReferenceMeters - inputs.positionMeters) > MAX_FOLLOWING_ERROR_METERS;
+    // SysId、歸零用開迴路電壓，還沒下指令時也沒有軌跡可以比：只檢查失速
+    boolean followingBad = goalActive && Math.abs(inputs.closedLoopReferenceMeters - inputs.positionMeters) > MAX_FOLLOWING_ERROR_METERS;
     boolean stalled = Math.abs(inputs.statorCurrentAmps) > STALL_CURRENT_AMPS && Math.abs(inputs.velocityMetersPerSec) < STALL_VELOCITY;
     if (DriverStation.isEnabled() && (followingBad || stalled)) {
       if (Double.isNaN(faultSince)) faultSince = Timer.getFPGATimestamp();
@@ -99,7 +113,9 @@ public class Elevator extends SubsystemBase {
 
   public void setGoal(double meters) {
     goalMeters = meters;
-    if (!safetyStopped) io.setPosition(meters);
+    if (safetyStopped) return;
+    goalActive = true;
+    io.setPosition(meters);
   }
 
   public double getPositionMeters() {
@@ -107,7 +123,7 @@ public class Elevator extends SubsystemBase {
   }
 
   private boolean homingStalled() {
-    return Math.abs(inputs.statorCurrentAmps) > HOMING_STALL_AMPS && Math.abs(inputs.velocityMetersPerSec) < 0.01;
+    return atHardStop;
   }
 
   /** 歸零時往上跑超過 5 cm/s：方向設反了 */
@@ -139,7 +155,7 @@ public class Elevator extends SubsystemBase {
 
   /**
    * 歸零（單元零第 3 步）：開機時的位置不一定是 0。
-   * 關掉軟體限位、用 −1 V 慢慢往下，電流超過 20 A 而且速度接近 0 就是碰到硬擋，把位置設成 0。
+   * 關掉軟體限位、用 −1 V 慢慢往下，電流超過 HOMING_STALL_AMPS 而且停住 0.15 秒就是碰到硬擋，把位置設成 0。
    * 3 秒內沒碰到就放棄、不改位置（Dashboard 會看到這個指令被中斷）。
    *
    * <p>一定要先做完單元零第 2 步（確認正電壓往上）。方向設反時電梯會往上跑，
@@ -153,6 +169,7 @@ public class Elevator extends SubsystemBase {
         .beforeStarting(
             () -> {
               openLoopActive = true;
+              goalActive = false;
               homingWrongWay.set(false);
               softLimitsDisabled = true;
               io.setSoftLimitsEnabled(false);
@@ -190,7 +207,11 @@ public class Elevator extends SubsystemBase {
   private Command sysIdCommand(Command test, SysIdRoutine.Direction direction) {
     boolean up = direction == SysIdRoutine.Direction.kForward;
     return test.until(() -> up ? inputs.positionMeters > SYSID_MAX_METERS : inputs.positionMeters < SYSID_MIN_METERS)
-        .beforeStarting(() -> openLoopActive = true)
+        .beforeStarting(
+            () -> {
+              openLoopActive = true;
+              goalActive = false;
+            })
         .finallyDo(
             () -> {
               openLoopActive = false;

@@ -53,7 +53,7 @@ export const FLYWHEEL_PRESETS: FlywheelPreset[] = [
   {
     id: 'kITooBig',
     title: t('kI 太大', 'kI too big'),
-    note: t('起步那段誤差很大，積分一直累積，到目標時還在推，就衝過頭再慢慢掉回來。飛輪 kV 對了就不需要 kI。', 'The error is large during spin-up, so the integral keeps building and is still pushing when it reaches the target: it overshoots, then slowly falls back. With kV right a flywheel doesn’t need kI.'),
+    note: t('起步那段誤差很大，積分一直累積，到目標時還在推，就衝過頭再慢慢掉回來（積分飽和）。SPARK 或自己寫在 roboRIO 上的 PID 會這樣；TalonFX（Phoenix 6）會自動防積分飽和，衝過頭會小很多。不管哪一種，飛輪 kV 對了就不需要 kI。', 'The error is large during spin-up, so the integral keeps building and is still pushing when it reaches the target: it overshoots, then slowly falls back (integral windup). That’s what a SPARK or your own roboRIO PID does; a TalonFX (Phoenix 6) prevents windup automatically, so it overshoots far less. Either way, with kV right a flywheel doesn’t need kI.'),
     gains: (t) => ({ ...t, kI: 1 / TAU }),
   },
   {

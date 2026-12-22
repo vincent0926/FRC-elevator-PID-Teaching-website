@@ -7,7 +7,7 @@ import type { ElevatorMechanism } from '../../schema/parameterSet'
 import { runDataChecks, type CheckReport } from '../../core/analysis/checks'
 import { estimateRobotGains, oscillationBehindRefusal } from '../../core/analysis/diagnose'
 import type { Slot0Gains } from '../../core/controller/slot0'
-import { alignSeries, missingRequired, suggestMapping, type AlignedLog, type FieldMapping, type LogMechanism } from '../../core/log/fieldMap'
+import { alignSeries, CYCLE_ENTRY, missingRequired, suggestMapping, type AlignedLog, type FieldMapping, type LogMechanism } from '../../core/log/fieldMap'
 import type { ScanResult } from '../../core/log/reader'
 import { extractLog, scanLog } from '../../workers/client'
 import { FieldMappingTable } from './FieldMappingTable'
@@ -111,7 +111,7 @@ export function TuningWorkspace<P>(props: TuningWorkspaceProps<P>) {
       const names = Object.values(m)
         .map((r) => r.entry)
         .filter((n): n is string => !!n)
-      const series = await extractLog(blob, names, (f) => my === job.current && setProgress(f))
+      const series = await extractLog(blob, [...names, CYCLE_ENTRY], (f) => my === job.current && setProgress(f))
       if (my !== job.current) return
       const aligned = alignSeries(series, m)
       const checked = accept(aligned)

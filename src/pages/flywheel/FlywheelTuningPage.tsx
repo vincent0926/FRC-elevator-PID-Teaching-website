@@ -12,6 +12,7 @@ import { fixed } from '../../core/format'
 import { t } from '../../core/lang'
 import type { ScanResult } from '../../core/log/reader'
 import { usePersisted } from '../../storage/usePersisted'
+import { CYCLE_ENTRY } from '../../core/log/fieldMap'
 import { extractLog, scanLog } from '../../workers/client'
 import { entryLabel } from '../tuning/FieldMappingTable'
 import { FLYWHEEL_LESSONS } from './flywheelLessons'
@@ -73,7 +74,7 @@ export function FlywheelTuningPage() {
     setError(null)
     try {
       const names = Object.values(mapping).map((m) => m.entry).filter((n): n is string => !!n)
-      const series = await extractLog(blob, names, (p) => my === job.current && setProgress(p))
+      const series = await extractLog(blob, [...names, CYCLE_ENTRY], (p) => my === job.current && setProgress(p))
       if (my !== job.current) return
       accept({ log: alignFlywheel(series, mapping), name })
       setSaved(mapping)

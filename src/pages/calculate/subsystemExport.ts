@@ -1,3 +1,4 @@
+import { motorModel, type MotorId } from '../../core/motors'
 import { phoenix6_2026, toRobotConfig } from '../../core/codegen'
 import { makeZip, type ZipEntry } from '../../core/codegen/zip'
 import type { ParameterSet } from '../../schema/parameterSet'
@@ -28,6 +29,12 @@ const javaNumber = (v: number) => {
   return Number.isInteger(r) ? r.toFixed(1) : String(r)
 }
 
+/** 失速保護的電流門檻：要比電流限制小，不然被限流壓住就永遠到不了（決策 181） */
+export const stallAmps = (limit: number) => Math.min(50, Math.round(limit * 0.8))
+
+/** 歸零用 −1 V 碰擋：門檻取堵轉電流（1 V ÷ 馬達電阻）的六成。NEO 只有約 9 A，固定寫 20 A 會永遠歸零不了（決策 181） */
+export const homingStallAmps = (motor: MotorId, limit: number) => Math.min(Math.round(0.6 / motorModel(motor).R), stallAmps(limit))
+
 export interface SubsystemFiles {
   entries: ZipEntry[]
   /** 程式座標（公尺）的行程上限，README 用 */
@@ -51,6 +58,8 @@ export function subsystemFiles(ps: ParameterSet, now = new Date()): SubsystemFil
   let elevator = elevatorJava
   elevator = setConstant(elevator, 'SYSID_MIN_METERS', travel * 0.1)
   elevator = setConstant(elevator, 'SYSID_MAX_METERS', travel * 0.88)
+  elevator = setConstant(elevator, 'STALL_CURRENT_AMPS', stallAmps(m.statorCurrentLimit))
+  elevator = setConstant(elevator, 'HOMING_STALL_AMPS', homingStallAmps(m.motor, m.statorCurrentLimit))
 
   const readme = `# 電梯子系統（由電梯調參工作站產生）
 

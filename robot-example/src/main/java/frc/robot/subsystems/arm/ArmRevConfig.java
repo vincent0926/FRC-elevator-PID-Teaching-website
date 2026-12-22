@@ -47,7 +47,7 @@ public final class ArmRevConfig {
     config.closedLoop.maxMotion
         .cruiseVelocity(CRUISE_VELOCITY)
         .maxAcceleration(ACCELERATION)
-        .allowedProfileError(Math.toRadians(1.0) / (2 * Math.PI)); // 到位誤差 1°
+        .allowedProfileError(15.0 / 360.0); // 偏離軌跡超過 15° 才重新產生軌跡（不是到位誤差）；設太小軌跡會一直重來，手臂會抖
     return config;
   }
 

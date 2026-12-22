@@ -419,6 +419,8 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
     return Float64Array.from(x, (v, i) => v - m[i])
   }
   const hu = hp(u)
+  // 有回授欄位時，回授也要在抖才算：短距離來回移動時，前饋的加減速電壓自己就會過零很多次（決策 184）
+  const hf = cols.closedLoopOutput ? hp(cols.closedLoopOutput) : null
   const err = cols.reference && cols.position ? hp(Float64Array.from(cols.reference, (r, i) => r - cols.position![i])) : null
   const w = Math.max(10, Math.round(1 / dt))
   const hyst = 0.1
@@ -429,6 +431,7 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
   for (let s = 0; s + w <= n; s += Math.max(1, Math.floor(w / 4))) {
     let sq = 0
     let psq = 0
+    let fsq = 0
     let cross = 0
     let state = 0
     let valid = 0
@@ -437,6 +440,7 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
       valid++
       sq += hu[i] * hu[i]
       if (err) psq += err[i] * err[i]
+      if (hf && Number.isFinite(hf[i])) fsq += hf[i] * hf[i]
       const st = hu[i] > hyst ? 1 : hu[i] < -hyst ? -1 : state
       if (state !== 0 && st !== state) cross++
       state = st
@@ -445,7 +449,7 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
     const rms = Math.sqrt(sq / valid)
     const freq = cross / 2 / (w * dt)
     // 至少 3 個完整週期、RMS 夠大
-    if (cross >= 6 && rms > 0.15) {
+    if (cross >= 6 && rms > 0.15 && (!hf || Math.sqrt(fsq / valid) > 0.1)) {
       for (let i = s; i < s + w; i++) flag[i] = 1
       if (rms > worstRms) {
         worstRms = rms

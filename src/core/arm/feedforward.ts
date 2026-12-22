@@ -75,7 +75,7 @@ export function computeArmFeedforward(m: ArmMechanism): ArmFeedforwardResult {
   if (kG > m.calcVoltage * 0.5) warnings.push(t('kG 超過計算用電壓的一半：手臂太重或齒比不夠，水平時剩下能拿來加速的電壓很少。', 'kG is over half the calculation voltage: the arm is too heavy or the gear ratio too low, leaving little voltage to accelerate when horizontal.'))
   if (!(accelByCurrent > 0)) warnings.push(t('電流限制給的力矩撐不住水平的手臂（加上摩擦）：提高 Stator 電流限制或加大齒比。', 'The current limit’s torque can’t hold the arm horizontal (plus friction): raise the stator current limit or the gear ratio.'))
   if (!(accelByVoltage > 0)) warnings.push(t('計算用電壓扣掉 kG 和 kS 後沒有剩，水平時抬不起來：這是電壓不夠，不是電流限制。', 'Nothing is left of the calculation voltage after kG and kS, so it can’t lift from horizontal: this is not enough voltage, not the current limit.'))
-  if (m.motor === 'neo') warnings.push(t('NEO 屬於 REV，程式輸出只支援 Phoenix 6，數字可以參考。', 'NEO is a REV motor; code output only supports Phoenix 6, so the numbers are for reference.'))
+  if (m.motor === 'neo') warnings.push(t('NEO 要接 SPARK，不能用 Phoenix 6 的程式碼：請用這一頁下面的「REV SPARK 設定」。', 'A NEO runs on a SPARK, so Phoenix 6 code won’t work: use “REV SPARK config” further down this page.'))
 
   return {
     kG,
