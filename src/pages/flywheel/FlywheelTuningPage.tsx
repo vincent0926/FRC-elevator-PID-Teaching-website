@@ -8,6 +8,7 @@ import { StepBar } from '../../components/StepBar'
 import { computeFlywheelFeedforward, theoryGains, type FlywheelGains } from '../../core/flywheel/flywheel'
 import { checkFlywheelLog, describeFlywheelChange, diagnoseFlywheel, estimateFlywheelGains, FLYWHEEL_ISSUE_LABEL, FLYWHEEL_ISSUE_ORDER, flywheelGainText, type FlywheelIssue, type FlywheelIssueKey } from '../../core/flywheel/diagnose'
 import { alignFlywheel, FLYWHEEL_ROLES, flywheelOptions, flywheelWpilog, missingFlywheelRoles, parseFlywheelMapping, SPEED_UNITS, suggestFlywheelMapping, type FlywheelLog, type FlywheelMapping, type FlywheelRole } from '../../core/flywheel/log'
+import { fixed } from '../../core/format'
 import { t } from '../../core/lang'
 import type { ScanResult } from '../../core/log/reader'
 import { usePersisted } from '../../storage/usePersisted'
@@ -262,7 +263,7 @@ export function FlywheelTuningPage() {
           {report && (
             <div className="panel" id="fw-tune-step-0">
               <h2>{t('步驟 0：資料檢查', 'Step 0: data checks')}</h2>
-              <p className="small muted">{t(`Enable 時間 ${report.enabledSeconds.toFixed(1)} 秒。任何一項 ✕ 都不能拿來分析，先解決再重錄。`, `Enabled for ${report.enabledSeconds.toFixed(1)} s. Any ✕ means the log can’t be analyzed; fix it and record again.`)}</p>
+              <p className="small muted">{t(`Enable 時間 ${fixed(report.enabledSeconds, 1)} 秒。任何一項 ✕ 都不能拿來分析，先解決再重錄。`, `Enabled for ${fixed(report.enabledSeconds, 1)} s. Any ✕ means the log can’t be analyzed; fix it and record again.`)}</p>
               <ul className="checks">
                 {report.items.map((it) => (
                   <li key={it.key}>
