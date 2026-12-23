@@ -85,6 +85,8 @@ export interface Plateau {
   /** 到速後有多少時間離平均值超過 ±2%：連射大部分時間是平的，振盪一直在外面 */
   away: number
   swingSize: number
+  /** 到速後，電壓跟上一筆差超過 2 V 的比例 */
+  kicks: number
   /** 到速後最多衝過目標多少 rad/s（只看從低轉速爬上來的那一下）。不跟平均比：積分放得慢時平均也被拉高 */
   overshoot: number
   dips: Dip[]
@@ -101,7 +103,14 @@ const SWINGING = 14
 /** 有一段在振盪時，其他段只要來回超過這麼多次也一起算 */
 const SWINGING_TOO = 3
 
-const oscillating = (ps: Plateau[]) => (ps.some((p) => p.swings > SWINGING && p.crossings >= 8 && p.away > 0.6) ? ps.filter((p) => p.swings > SWINGING_TOO) : [])
+/**
+ * 50 Hz 迴圈的振盪每一筆都換邊，日誌也是 50 Hz 時，掉一兩格或時間差一點，數出來的來回次數就會差很多。
+ * 電壓不會騙人：模擬的振盪有 93% 以上的取樣一次跳超過 2 V，七十份真的比賽日誌最多 25%（決策 198）。
+ */
+const KICKING = 0.6
+const kicking = (p: Plateau) => p.kicks > KICKING && p.away > 0.3
+
+const oscillating = (ps: Plateau[]) => (ps.some((p) => kicking(p) || (p.swings > SWINGING && p.crossings >= 8 && p.away > 0.6)) ? ps.filter((p) => kicking(p) || p.swings > SWINGING_TOO) : [])
 const MIN_REF = 2 * TAU
 
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length
@@ -177,6 +186,8 @@ function allPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
         far++
       }
     }
+    let kicks = 0
+    for (let i = arrive + 1; i <= i1; i++) if (Math.abs(volts[i] - volts[i - 1]) > 2) kicks++
     // 掉速：比平均值低 2.5% 以上，往回找開始掉的地方，往後找回到 2% 以內
     const dips: Dip[] = []
     for (let i = arrive; i <= i1; i++) {
@@ -204,15 +215,17 @@ function allPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
       t0: time[i0],
       t1: time[i1],
       ref: r,
-      vel: level,
-      volts: mean(settled.map((i) => volts[i])),
-      ff: cols.feedforwardOutput ? mean(settled.map((i) => cols.feedforwardOutput![i])) : null,
+      // 用中位數：速度有雜訊時，會混進一些剛射完還在追的樣本，平均會被拉高
+      vel: median(settled.map((i) => vel[i])),
+      volts: median(settled.map((i) => volts[i])),
+      ff: cols.feedforwardOutput ? median(settled.map((i) => cols.feedforwardOutput![i])) : null,
       drifting: Math.abs(mean(settled.slice(settled.length >> 1).map((i) => vel[i])) - mean(settled.slice(0, settled.length >> 1).map((i) => vel[i]))) > 0.03 * r,
       saturated: settled.filter(pinnedV).length / settled.length,
       swings: crossings / dur,
       crossings,
       away: far / (i1 - arrive + 1),
       swingSize: (hi - lo) / 2,
+      kicks: kicks / Math.max(1, i1 - arrive),
       overshoot: vel[i0] < level - 0.05 * r ? over : 0,
       dips,
     })
@@ -320,7 +333,7 @@ export function checkFlywheelLog(log: FlywheelLog, statorLimit: number): CheckRe
   const period = median(dts)
   const gap = dts.filter((d) => d > period * 5).reduce((s, d) => s + d, 0) / Math.max(enabledSeconds, 1e-9)
   // 恢復時間約 0.1 s，取樣比 50 ms 慢就看不到
-  items.push({ key: 'rate', label: t('取樣和掉資料', 'Sampling and dropouts'), status: gap > 0.05 || period > 0.05 ? 'fail' : gap > 0 || period > 0.025 ? 'warn' : 'pass', detail: t(`每 ${fixed(period * 1000, 0)} ms 一筆，空檔占 ${fixed(gap * 100, 1)}%。${period > 0.025 ? '太慢，射一發的掉速可能看不到，請用 20 ms 以內。' : ''}`, `One sample every ${fixed(period * 1000, 0)} ms, gaps ${fixed(gap * 100, 1)}%. ${period > 0.025 ? 'Too slow: a shot’s drop may be missed. Use 20 ms or faster.' : ''}`) })
+  items.push({ key: 'rate', label: t('取樣和掉資料', 'Sampling and dropouts'), status: gap > 0.05 || period > 0.03 ? 'fail' : gap > 0 || period > 0.025 ? 'warn' : 'pass', detail: t(`每 ${fixed(period * 1000, 0)} ms 一筆，空檔占 ${fixed(gap * 100, 1)}%。${period > 0.025 ? '太慢，射一發的掉速、來回振盪都可能看不到，請用 20 ms 以內重錄。' : ''}`, `One sample every ${fixed(period * 1000, 0)} ms, gaps ${fixed(gap * 100, 1)}%. ${period > 0.025 ? 'Too slow: a shot’s drop or an oscillation may be missed. Record again at 20 ms or faster.' : ''}`) })
   return done()
 }
 
@@ -416,7 +429,9 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
   const spansAll = ps.map((p): [number, number] => [p.t0, p.t1])
   const rps = (v: number, d = 1) => fixed(v / TAU, d)
 
-  const sat = ps.filter((p) => p.saturated > 0.5 && !p.drifting && p.vel < 0.985 * p.ref)
+  // 振盪時電壓來回打到上限，不是轉不到
+  const osc = oscillating(ps)
+  const sat = ps.filter((p) => !osc.includes(p) && p.saturated > 0.5 && !p.drifting && p.vel < 0.985 * p.ref)
   if (sat.length) {
     const p = sat[0]
     issues.push({
@@ -429,13 +444,16 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
     })
   }
 
-  const osc = oscillating(ps)
   if (osc.length) {
     const p = osc[0]
     issues.push({
       key: 'oscillation',
       summary: t(`轉速在 ${rps(p.vel)} rps 上下來回擺，停不下來。`, `Speed keeps swinging around ${rps(p.vel)} rps and never settles.`),
-      evidence: [t(`每秒來回 ${fixed(p.swings / 2, 0)} 次，幅度約 ±${rps(p.swingSize)} rps`, `About ${fixed(p.swings / 2, 0)} cycles per second, roughly ±${rps(p.swingSize)} rps`)],
+      evidence: [
+        kicking(p)
+          ? t(`幅度約 ±${rps(p.swingSize)} rps，${fixed(p.kicks * 100, 0)}% 的取樣電壓一次跳超過 2 V`, `Roughly ±${rps(p.swingSize)} rps, and voltage jumps more than 2 V on ${fixed(p.kicks * 100, 0)}% of the samples`)
+          : t(`每秒來回 ${fixed(p.swings / 2, 0)} 次，幅度約 ±${rps(p.swingSize)} rps`, `About ${fixed(p.swings / 2, 0)} cycles per second, roughly ±${rps(p.swingSize)} rps`),
+      ],
       lookAt: t('看沒有射球的時候：轉速有沒有平下來？電壓有沒有跟著一起跳？', 'Look between shots: does the speed go flat? Does the voltage jump along with it?'),
       spans: osc.map((x) => [x.t0, x.t1]),
       change: gains.kP > 0 ? { param: 'kP', from: gains.kP, to: roundGain('kP', gains.kP / 2) } : undefined,
@@ -477,7 +495,10 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
       change: { param: key, from: gains[key], to: roundGain(key, measured[key]) },
     })
     const both: ['kV' | 'kS', number][] = [['kV', dV], ['kS', dS]]
-    const found = both.filter(([, d]) => Math.abs(d) > FF_TOL).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
+    // 雜訊會讓 kS 多一點、kV 少一點（或相反）：在實際用的轉速互相抵銷，前饋其實是準的，不叫人改（決策 197）
+    const low = Math.min(...clean.map((p) => p.vel))
+    const wrong = Math.max(Math.abs(dS + (dV * low) / top), Math.abs(dS + dV)) > FF_TOL
+    const found = both.filter(([, d]) => wrong && Math.abs(d) > FF_TOL).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
     issues.push(...found.map(([k, d]) => ff(k, d)))
     if (opt.theoryKv && Math.abs(measured.kV / opt.theoryKv - 1) > 0.15)
       notes.push(t(`量到的 kV 跟 1F 理論值差 ${fixed((measured.kV / opt.theoryKv - 1) * 100, 0)}%：檢查 1F 的馬達型號、齒比，還有程式的 SensorToMechanismRatio。`, `Measured kV is ${fixed((measured.kV / opt.theoryKv - 1) * 100, 0)}% off the 1F theory: check the motor model and gear ratio in 1F, and SensorToMechanismRatio in the code.`))

@@ -14,6 +14,7 @@ import { t } from '../lang'
  * - kS、kV、kA、kG、kCos 是伏特；SPARK 的 P、I、D 輸出是工作週期（-1～1），所以除以 NOMINAL_VOLTS（12 V）。
  * - kI 的單位是工作週期/(圈·ms)、kD 是工作週期·ms/圈（REV 文件 closed-loop/units），所以 kI 再除以 1000、kD 乘以 1000。
  * - REVLib 2026 的電腦模擬（SparkSim）把 kI、kD 當成「每秒」算，跟單位表差 1000 倍；不要照模擬結果改這裡（決策 180）。
+ * - kCosRatio 照 REV 文件是把位置換成「圈」。REVLib 2026 的電腦模擬把它當成度，重力補償幾乎不隨角度變；一樣不要照模擬改（決策 199）。
  * - allowedProfileError 是「偏離軌跡多少就重新產生軌跡」，不是到位誤差。要比子系統的跟隨誤差保護（10 cm、10°）大，
  *   不然軌跡會一直從目前位置重來：不但會振盪，跟隨誤差保護也永遠不會觸發（決策 180）。
  * - 速度單位照 encoder 的 velocityConversionFactor，所以 MAXMotion 的巡航速度、加速度也是 rps、rps/s。

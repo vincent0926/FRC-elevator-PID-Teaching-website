@@ -423,7 +423,6 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
   const hf = cols.closedLoopOutput ? hp(cols.closedLoopOutput) : null
   const err = cols.reference && cols.position ? hp(Float64Array.from(cols.reference, (r, i) => r - cols.position![i])) : null
   const w = Math.max(10, Math.round(1 / dt))
-  const hyst = 0.1
   const flag = new Uint8Array(n)
   let worstRms = 0
   let worstPos = 0
@@ -432,8 +431,6 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
     let sq = 0
     let psq = 0
     let fsq = 0
-    let cross = 0
-    let state = 0
     let valid = 0
     for (let i = s; i < s + w; i++) {
       if (seg.phase[i] === PI.off || !Number.isFinite(hu[i])) continue
@@ -441,12 +438,19 @@ export function detectOscillation(log: AlignedLog, seg: Segments): Oscillation {
       sq += hu[i] * hu[i]
       if (err) psq += err[i] * err[i]
       if (hf && Number.isFinite(hf[i])) fsq += hf[i] * hf[i]
+    }
+    if (valid < w * 0.8) continue
+    const rms = Math.sqrt(sq / valid)
+    // 門檻跟著 RMS 走：加減速或飽和讓 RMS 很大時，零點附近的小雜訊不能算來回（決策 194）
+    const hyst = Math.max(0.1, 0.4 * rms)
+    let cross = 0
+    let state = 0
+    for (let i = s; i < s + w; i++) {
+      if (seg.phase[i] === PI.off || !Number.isFinite(hu[i])) continue
       const st = hu[i] > hyst ? 1 : hu[i] < -hyst ? -1 : state
       if (state !== 0 && st !== state) cross++
       state = st
     }
-    if (valid < w * 0.8) continue
-    const rms = Math.sqrt(sq / valid)
     const freq = cross / 2 / (w * dt)
     // 至少 3 個完整週期、RMS 夠大
     if (cross >= 6 && rms > 0.15 && (!hf || Math.sqrt(fsq / valid) > 0.1)) {
@@ -574,6 +578,7 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
 
   const period = opt.controlPeriod ?? 0.001
   const slow = period >= 0.01
+  const step = median(Array.from({ length: Math.max(1, n - 1) }, (_, i) => (time[i + 1] ?? time[i]) - time[i]))
 
   // ---------- 機構特性量測 ----------
   // 用實際速度與加速度（Savitzky-Golay 微分）
@@ -592,17 +597,23 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
     }
     const sv = Float64Array.from(vel, Math.sign)
     let fitB = ols([sv, onesActual, vel, acc], u, useB)
-    if (slow) {
-      // 50 Hz 閉迴路：記到的電壓可能是「這一格才開始送」的，速度是上一格電壓造成的；差一格會被算成 kA 太大。兩種對法取殘差小的
-      const prev = Float64Array.from(u, (_, i) => (i > 0 && time[i] - time[i - 1] < 1.5 * period ? u[i - 1] : NaN))
-      const fitP = ols([sv, onesActual, vel, acc], prev, useB)
-      if (fitB && fitP && fitP.sigma < fitB.sigma) fitB = fitP
+    // 電壓和速度常差一格：50 Hz 閉迴路記到的電壓是「這一格才開始送」的；CAN 訊號各自更新，也會有一個比較舊。
+    // 差一格會把 kS、kV、kA 拆錯，前後各試一格（50 Hz 時兩種延遲會加在一起，往前多試一格），取殘差小的（決策 193）
+    let uFit = u
+    for (const k of slow ? [-1, -2, 1] : [-1, 1]) {
+      const near = (i: number) => i + k >= 0 && i + k < n && Math.abs(time[i + k] - time[i]) < (Math.abs(k) + 0.5) * step
+      const moved = Float64Array.from(u, (_, i) => (near(i) && !sat[i + k] ? u[i + k] : NaN))
+      const fitP = ols([sv, onesActual, vel, acc], moved, useB)
+      if (fitB && fitP && fitP.n > 0.8 * fitB.n && fitP.sigma < (slow && k === -1 ? 1 : 0.9) * fitB.sigma) {
+        fitB = fitP
+        uFit = moved
+      }
     }
     if (fitB) plant = { kS: fitB.coef[0], kG: fitB.coef[1], kV: fitB.coef[2], kA: fitB.coef[3], fit: fitB }
     // kA：每一欄都過跟加速度同一個平滑視窗再算一次，不然固定偏高一成左右（見 savitzkyGolayMatch）
     if (plant && !slow) {
       const m = (x: ArrayLike<number>) => savitzkyGolayMatch(time, x, 0.12, moving)
-      const fitA = ols([m(sv), m(onesActual), m(vel), acc], m(u), new Uint8Array(n).fill(1))
+      const fitA = ols([m(sv), m(onesActual), m(vel), acc], m(uFit), new Uint8Array(n).fill(1))
       if (fitA && fitA.cond < COND_LIMIT && fitA.coef[3] > 0) plant.kA = fitA.coef[3]
     }
   }
@@ -650,10 +661,11 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
     if (fitA.noKa) notes.push(t('加速段太短（Motion Magic 加速度很大，50 Hz 的日誌只抓到一兩格），這份資料看不出 kA 對不對。想檢查 kA，錄一段加速度調低的。', 'The acceleration sections are too short (Motion Magic acceleration is high and a 50 Hz log only catches a sample or two), so this data can’t tell whether kA is right. To check kA, record with a lower acceleration.'))
     if (fitA.ksKvCombined) {
       // 合併值 = ΔkS + ΔkV·v；機構特性量測（用實際速度，加減速時有變化）分得開就用它拆
-      if (plantSpeedOk) {
+      // 拆得準才拆：量到的 kS 誤差太大時，硬拆會把 kV 的錯算到 kS 頭上（決策 196）
+      if (plantSpeedOk && plant!.fit.se[0] < 0.05) {
         ffError.dKs = plant!.kS - gains.kS
         ffError.dKv = (c.kS - ffError.dKs) / vTyp
-        ffError.se = { ...ffError.se, kV: ffError.se.kS / vTyp }
+        ffError.se = { ...ffError.se, kS: Math.max(ffError.se.kS, plant!.fit.se[0]), kV: ffError.se.kS / vTyp }
         ffError.ksKvCombined = false
         ffError.splitByPlant = true
         notes.push(t('移動時速度幾乎都一樣，kS 和 kV 是用機構特性量測拆開的，準度差一點。', 'Velocity was almost the same throughout the moves, so kS and kV were separated using the mechanism characterization, which is a bit less accurate.'))
@@ -765,7 +777,29 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
           evidence: [t(`日誌的前饋欄位裡，固定不變的部分 ${V(c0)}、跟 cos θ 變的部分只有 ${V(cCos)}`, `In the log’s feedforward field, the constant part is ${V(c0)} and the part that follows cos θ is only ${V(cCos)}`), t('停在水平附近沒事，抬高之後回授一直往下壓：常數 kG 在高角度補過頭', 'Fine near horizontal, but raised up the feedback keeps pushing down: a constant kG over-compensates at high angles')],
           lookAt: t('電壓圖：前饋輸出在不同角度停住時是不是都一樣高？回授輸出是不是抬越高越負？', 'Voltage chart: is the feedforward output the same height when stopped at different angles? Is the feedback more negative the higher it goes?'),
           spans: spansWhere(time, (i) => seg.phase[i] === PI.hold),
-          checklist: [t('Slot0Configs 的 GravityType 改成 GravityTypeValue.Arm_Cosine', 'Set GravityType in Slot0Configs to GravityTypeValue.Arm_Cosine'), t('確認水平時角度讀成 0（Arm_Cosine 用這個位置算 cos）', 'Make sure horizontal reads as angle 0 (Arm_Cosine computes cos from this position)')],
+          checklist: [t('Slot0Configs 的 GravityType 改成 GravityTypeValue.Arm_Cosine', 'Set GravityType in Slot0Configs to GravityTypeValue.Arm_Cosine'), t('確認水平時角度讀成 0（Arm_Cosine 用這個位置算 cos）', 'Make sure horizontal reads as angle 0 (Arm_Cosine computes cos from this position)'), t('用 SPARK 的話：重力要填 kCos 不是 kG，kCosRatio 要把位置換成手臂的圈數', 'On a SPARK: gravity goes in kCos, not kG, and kCosRatio must convert position to arm rotations')],
+        })
+      }
+    }
+  }
+
+  // 日誌沒有前饋欄位時，用停住時的「輸出電壓 − kP·誤差」代替：那就是控制器給的重力補償
+  if (arm && !cols.feedforwardOutput && !osc.detected && gains.kP > 0 && gains.kG > 0 && u && cols.position && cols.reference) {
+    const given = Float64Array.from(u, (v, i) => v - gains.kP * (cols.reference![i] - cols.position![i]))
+    const still = new Uint8Array(n)
+    for (let i = 0; i < n; i++) if (seg.phase[i] === PI.hold && Number.isFinite(given[i]) && Number.isFinite(ones[i])) still[i] = 1
+    const fitE = ols([new Float64Array(n).fill(1), ones], given, still)
+    if (fitE && fitE.cond < COND_LIMIT) {
+      const [c0, cCos] = fitE.coef
+      if (Math.abs(c0 / gains.kG - 1) < 0.3 && c0 > 3 * fitE.se[0] && Math.abs(cCos) < 0.3 * c0) {
+        wrongGravityType = true
+        issues.push({
+          key: 'kG',
+          summary: t('停在水平時很準，抬越高就停得比目標越高：GravityType 很可能設成 Elevator_Static（重力補償沒有跟著角度變）。改成 Arm_Cosine，kG 的大小先不用動。', 'It stops accurately at horizontal, but the higher it goes the further it stops above the target: GravityType is probably set to Elevator_Static (gravity compensation doesn’t follow the angle). Change it to Arm_Cosine and leave kG’s size alone for now.'),
+          evidence: [t(`停住時的輸出電壓扣掉 kP × 誤差，剩下的重力補償：固定不變的部分 ${V(c0)}、跟 cos θ 變的部分只有 ${V(cCos)}`, `Output voltage while stopped, minus kP × error, leaves the gravity compensation: a constant ${V(c0)}, with only ${V(cCos)} following cos θ`)],
+          lookAt: t('位置圖的靜止保持段：停在水平時有沒有差？抬高之後是不是一直停在目標上面？', 'Holding sections of the position chart: is it off at horizontal? Raised up, does it always stop above the target?'),
+          spans: spansWhere(time, (i) => seg.phase[i] === PI.hold),
+          checklist: [t('Slot0Configs 的 GravityType 改成 GravityTypeValue.Arm_Cosine', 'Set GravityType in Slot0Configs to GravityTypeValue.Arm_Cosine'), t('確認水平時角度讀成 0（Arm_Cosine 用這個位置算 cos）', 'Make sure horizontal reads as angle 0 (Arm_Cosine computes cos from this position)'), t('用 SPARK 的話：重力要填 kCos 不是 kG，kCosRatio 要把位置換成手臂的圈數', 'On a SPARK: gravity goes in kCos, not kG, and kCosRatio must convert position to arm rotations')],
         })
       }
     }
@@ -788,6 +822,8 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
 
     // 建議值：機構特性量測量得準就用它。回授在靜止時有一部分被靜摩擦撐住，用回授算只會補一半左右
     const best = (k: 'kG' | 'kV' | 'kA', d: number) => Math.max(0, round3(plantOk && !(slow && k === 'kA') ? plant![k] : gains[k] + d))
+    // 建議改的量也要夠大：只差幾 % 是量測誤差，叫人改沒有意義
+    const worthIt = (k: 'kV' | 'kA', d: number, share: number) => Math.abs(best(k, d) - gains[k]) >= share * Math.abs(gains[k])
     const measured = (k: 'kG' | 'kV' | 'kA', digits: number, unit = '') =>
       plantOk && !(slow && k === 'kA') ? [t(`用整段的電壓、速度、加速度反算，真的需要 ${k} ≈ ${plant![k].toFixed(digits)}${unit}`, `Worked back from voltage, velocity and acceleration over the whole log, it really needs ${k} ≈ ${plant![k].toFixed(digits)}${unit}`)] : []
     // 同樣原因，kG 的門檻也看機構量測的差值（回授方向要一致）
@@ -809,25 +845,44 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
         change: { kind: 'gain', param: 'kG', from: gains.kG, to: best('kG', f.dKg) },
       })
     }
-    if (f.separable && !f.ksKvCombined && sig(f.dKs, seS, f.splitByPlant ? 0.08 : 0.04, pd.kS)) {
-      // kS 是機構的摩擦，量得到就直接用量測值；前饋誤差分析在靜摩擦附近會高估
-      const to = Math.max(0, round3(plantOk ? plant!.kS : gains.kS + f.dKs))
+    // 機構量測自己也分不清楚 kS、kV 時，不硬說是 kS（決策 196）
+    // kV、kA 錯很多時，會有一小部分漏到 kS 頭上；要明顯大過漏的量才算
+    const leakToKs = (slow ? 0.2 : 0.1) * Math.abs(f.dKv) * vTyp + 0.15 * Math.abs(f.dKa) * aTyp
+    const sureKs = (!plantOk || plant!.fit.se[0] < 0.05 || f.fit.r2 > 0.95) && (f.ksKvCombined || Math.abs(f.dKs) > leakToKs)
+    // kS 是機構的摩擦，量得到就直接用量測值；前饋誤差分析在 kS 太小時會高估（靜摩擦）。量測自己誤差就很大時才用前饋誤差分析
+    const kSTo = Math.max(0, round3(plantSpeedOk && !(plant!.fit.se[0] >= (f.dKs < 0 ? 0.03 : 0.05) && f.fit.r2 > 0.95) ? plant!.kS : gains.kS + f.dKs))
+    // 差零點零幾伏是量測誤差（50 Hz 閉迴路更大），叫人改沒有意義
+    const kSWorthIt = Math.abs(kSTo - gains.kS) >= (slow ? 0.08 : 0.04)
+    if (f.separable && !f.ksKvCombined && sureKs && kSWorthIt && sig(f.dKs, seS, f.splitByPlant ? 0.08 : 0.04, pd.kS)) {
       issues.push({
         key: 'kS',
         summary: t(`往上時回授${f.dKs > 0 ? '偏正' : '偏負'}、往下時${f.dKs > 0 ? '偏負' : '偏正'}，大小差不多：這是摩擦，kS ${f.dKs > 0 ? '太小' : '太大'}。`, `Going up feedback leans ${f.dKs > 0 ? 'positive' : 'negative'}, going down it leans ${f.dKs > 0 ? 'negative' : 'positive'}, by about the same amount: that’s friction, kS is ${f.dKs > 0 ? 'too small' : 'too big'}.`),
         evidence: [t(`往上偏 ${V(f.dKg + f.dKs)}、往下偏 ${V(f.dKg - f.dKs)}`, `Up off by ${V(f.dKg + f.dKs)}, down off by ${V(f.dKg - f.dKs)}`), t(`差的一半就是 kS 要補的量：${V(f.dKs)}`, `Half the difference is what kS needs to add: ${V(f.dKs)}`), t(`目前 kS = ${gains.kS.toFixed(3)} V`, `Current kS = ${gains.kS.toFixed(3)} V`)],
         lookAt: t('電壓圖的移動段：往上和往下時回授輸出的正負號是不是相反？（同號就是 kG）', 'Moving sections of the voltage chart: does the feedback output have opposite signs going up and going down? (Same sign means kG)'),
         spans: spansWhere(time, (i) => isMoving(seg.phase[i])),
-        change: { kind: 'gain', param: 'kS', from: gains.kS, to },
+        change: { kind: 'gain', param: 'kS', from: gains.kS, to: kSTo },
       })
     }
+    const kVWrong = !f.ksKvCombined && sig(f.dKv * vTyp, seV * vTyp, Math.max(0.1, 0.05 * Math.abs(gains.kV) * vTyp), pd.kV === undefined ? undefined : pd.kV * vTyp) && worthIt('kV', f.dKv, 0.05)
+    // 分開看都不夠明顯時，再看合起來差多少（資料有雜訊時，kS、kV 各自的誤差很大，但總和很準）
+    // 解釋不到三成五的，回授幾乎都是雜訊，不下結論
+    let both = f.ksKvCombined ? { d: f.dKs, se: seS, r2: f.fit.r2 } : null
+    if (!both && (3 * seS > 0.1 || !sureKs) && f.separable && !kVWrong && !issues.some((i) => i.key === 'kS')) {
+      const cols4 = [H(sgn), H(ones), ...(f.noKa ? [] : [H(seg.aref)])]
+      const fit = ols(cols4, fb, useFf)
+      if (fit && fit.cond < COND_LIMIT) both = { d: fit.coef[0], se: fit.se[0], r2: fit.r2 }
+    }
     // 分不開也要講：在這個速度下一定有一個不對，只是不知道是哪一個，先叫他重錄，不能說「沒有問題」
-    if (f.separable && f.ksKvCombined && sig(f.dKs, seS, 0.1)) {
+    const bothByPlant = plantSpeedOk ? plant!.kS - gains.kS + (plant!.kV - gains.kV) * vTyp : undefined
+    // 主要是 kV 差的話，跟 kV 用同一個標準：差不到 5% 不算。但機構量測清楚量到 kS 差很多時照樣要報
+    const plantKsOff = plantSpeedOk && Math.abs(plant!.kS - gains.kS) > Math.max(0.1, 3 * plant!.fit.se[0])
+    const bothTh = !f.ksKvCombined && !plantKsOff && Math.abs(f.dKv) * vTyp > Math.abs(f.dKs) ? Math.max(0.1, 0.05 * Math.abs(gains.kV) * vTyp) : 0.1
+    if (f.separable && both && both.r2 > 0.35 && sig(both.d, both.se, bothTh, bothByPlant) && (bothByPlant === undefined || Math.abs(bothByPlant) > 0.04)) {
       issues.push({
         key: 'kS',
         alsoAccept: ['kV'],
-        summary: t(`往上時回授${f.dKs > 0 ? '偏正' : '偏負'}、往下時${f.dKs > 0 ? '偏負' : '偏正'}：kS 或 kV ${f.dKs > 0 ? '太小' : '太大'}。這份日誌的速度幾乎都一樣，分不出是哪一個，先重錄一段再改。`, `Going up feedback leans ${f.dKs > 0 ? 'positive' : 'negative'} and going down ${f.dKs > 0 ? 'negative' : 'positive'}: kS or kV is ${f.dKs > 0 ? 'too small' : 'too big'}. Velocity is almost the same throughout this log, so it can’t tell which one; record again before changing either.`),
-        evidence: [t(`在 ${uf.vel(vTyp)} 時 kS + kV·v 合起來差 ${V(f.dKs)}`, `At ${uf.vel(vTyp)}, kS + kV·v together are off by ${V(f.dKs)}`), t(`目前 kS = ${gains.kS.toFixed(3)} V、kV = ${gains.kV.toFixed(3)}`, `Current kS = ${gains.kS.toFixed(3)} V, kV = ${gains.kV.toFixed(3)}`)],
+        summary: t(`往上時回授${both.d > 0 ? '偏正' : '偏負'}、往下時${both.d > 0 ? '偏負' : '偏正'}：kS 或 kV ${both.d > 0 ? '太小' : '太大'}。這份日誌的速度幾乎都一樣，分不出是哪一個，先重錄一段再改。`, `Going up feedback leans ${both.d > 0 ? 'positive' : 'negative'} and going down ${both.d > 0 ? 'negative' : 'positive'}: kS or kV is ${both.d > 0 ? 'too small' : 'too big'}. Velocity is almost the same throughout this log, so it can’t tell which one; record again before changing either.`),
+        evidence: [t(`在 ${uf.vel(vTyp)} 時 kS + kV·v 合起來差 ${V(both.d)}`, `At ${uf.vel(vTyp)}, kS + kV·v together are off by ${V(both.d)}`), t(`目前 kS = ${gains.kS.toFixed(3)} V、kV = ${gains.kV.toFixed(3)}`, `Current kS = ${gains.kS.toFixed(3)} V, kV = ${gains.kV.toFixed(3)}`)],
         lookAt: t('電壓圖的移動段：往上和往下時回授輸出的正負號是不是相反？', 'Moving sections of the voltage chart: does the feedback output have opposite signs going up and going down?'),
         spans: spansWhere(time, (i) => isMoving(seg.phase[i])),
         checklist: [
@@ -836,7 +891,7 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
         ],
       })
     }
-    if (!f.ksKvCombined && sig(f.dKv * vTyp, seV * vTyp, Math.max(0.1, 0.05 * Math.abs(gains.kV) * vTyp), pd.kV === undefined ? undefined : pd.kV * vTyp)) {
+    if (kVWrong) {
       issues.push({
         key: 'kV',
         summary: t(`等速段回授輸出跟著速度變大、方向${f.dKv > 0 ? '相同' : '相反'}：kV ${f.dKv > 0 ? '太小，一直落後' : '太大，一直超前'}。`, `In the cruise sections feedback grows with velocity, in the ${f.dKv > 0 ? 'same' : 'opposite'} direction: kV is ${f.dKv > 0 ? 'too small, always lagging' : 'too big, always running ahead'}.`),
@@ -851,7 +906,7 @@ export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains
       })
     }
     // 50 Hz 時 kA 差的比延遲造成的還小，就分不出來，不下結論
-    if (!f.noKa && !(slow && Math.abs(f.dKa) < (loop.kV * period) / 2) && sig(f.dKa * aTyp, seA * aTyp, Math.max(0.15, 0.15 * Math.abs(gains.kA) * aTyp), pd.kA === undefined ? undefined : pd.kA * aTyp)) {
+    if (!f.noKa && !(slow && Math.abs(f.dKa) < (loop.kV * period) / 2) && sig(f.dKa * aTyp, seA * aTyp, Math.max(0.15, 0.15 * Math.abs(gains.kA) * aTyp), pd.kA === undefined ? undefined : pd.kA * aTyp) && worthIt('kA', f.dKa, 0.15)) {
       issues.push({
         key: 'kA',
         summary: t(`只有加速、減速的時候對不上：kA ${f.dKa > 0 ? '太小' : '太大'}。`, `Only off while accelerating and decelerating: kA is ${f.dKa > 0 ? 'too small' : 'too big'}.`),
@@ -922,6 +977,8 @@ export function oscillationBehindRefusal(log: AlignedLog, gains: Slot0Gains, mec
   const seg = segment(log)
   const osc = detectOscillation(log, seg)
   if (!osc.detected) return null
+  // 振盪到會飽和、限流的程度，電壓來回一定很大；只有零點幾伏的是飽和時電池電壓在晃，不是振盪（決策 194）
+  if (osc.voltageRms < 0.5) return null
   const issue = oscillationIssue(osc, gains, 0.5, unitFmt(mech))
   if (isDerivativeNoise(osc, gains)) return { ...issue, summary: t('資料檢查沒過，但主因看起來是 kD 放大了雜訊：電壓一直抖、位置沒動。先把 kD 降下來再重錄。', 'Data checks failed, but the main cause looks like kD amplifying noise: voltage keeps jittering while the position stays still. Lower kD first, then re-record.') }
   return {

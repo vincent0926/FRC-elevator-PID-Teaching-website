@@ -19,6 +19,8 @@ export interface CheckItem {
   detail: string
   /** 有問題的時段，給圖表標示 */
   spans?: [number, number][]
+  /** 欄位或單位對錯了：資料本身不能看，也不要再猜別的原因 */
+  wrongField?: boolean
 }
 
 export interface CheckOptions {
@@ -143,10 +145,10 @@ export function runDataChecks(log: AlignedLog, opt: CheckOptions): CheckReport {
     items.push({
       key: 'dropout',
       label: t('掉資料', 'Dropped data'),
-      status: f > 0.05 ? 'fail' : gaps > 0 ? 'warn' : 'pass',
+      status: f > 0.05 || median > 0.03 ? 'fail' : gaps > 0 ? 'warn' : 'pass',
       detail: t(
-        `取樣週期中位數 ${(median * 1000).toFixed(1)} ms，超過 5 倍的空檔 ${gaps} 處${gaps ? `，合計 ${gapTime.toFixed(2)} s` : ''}。`,
-        `Median sample period ${(median * 1000).toFixed(1)} ms; ${gaps} gaps over 5×${gaps ? `, ${gapTime.toFixed(2)} s in total` : ''}.`,
+        `取樣週期中位數 ${(median * 1000).toFixed(1)} ms，超過 5 倍的空檔 ${gaps} 處${gaps ? `，合計 ${gapTime.toFixed(2)} s` : ''}。${median > 0.03 ? '記錄得太慢，加速段只剩一兩格，參數錯了也看不出來。改成每 20 ms 記一筆再錄。' : ''}`,
+        `Median sample period ${(median * 1000).toFixed(1)} ms; ${gaps} gaps over 5×${gaps ? `, ${gapTime.toFixed(2)} s in total` : ''}. ${median > 0.03 ? 'Logged too slowly: acceleration is only a sample or two, so wrong gains can’t be seen. Log every 20 ms and record again.' : ''}`,
       ),
     })
   }
@@ -166,16 +168,32 @@ export function runDataChecks(log: AlignedLog, opt: CheckOptions): CheckReport {
     const near = (k: number) => Math.abs(ratio / k - 1) < 0.1
     const turns = worst > maxErr && opt.angle && (near(2 * Math.PI) || near(1 / (2 * Math.PI)))
     const deg = worst > maxErr && opt.angle && (near(180 / Math.PI) || near(Math.PI / 180))
+    // 目標一次跳到終點（記到的是命令的位置，不是 Motion Magic 每一刻的軌跡），「目標 − 位置」就不是跟隨誤差（決策 195）
+    // 判斷：超過標準的時段，大多在目標「一格就跳超過標準」之後 1 秒內
+    let lastJump = -Infinity
+    let afterJump = 0
+    let otherwise = 0
+    for (let i = 1; i < n; i++) {
+      if (!mask[i]) continue
+      const step = Math.abs(ref[i] - ref[i - 1])
+      if (mask[i - 1] && step > maxErr && step / (time[i] - time[i - 1]) > maxErr / 0.03) lastJump = time[i]
+      if (Math.abs(ref[i] - pos[i]) > maxErr) {
+        if (time[i] - lastJump < 1) afterJump++
+        else otherwise++
+      }
+    }
+    const stepped = !turns && !deg && afterJump > otherwise
     const big = (i: number) => Math.abs(ref[i] - pos[i]) > maxErr
     items.push({
       key: 'following',
       label: t('跟隨誤差', 'Following error'),
       status: worst > maxErr ? 'fail' : worst > maxErr / 2 ? 'warn' : 'pass',
       detail: t(
-        `最大跟隨誤差 ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}。${turns ? '位置和目標剛好差 6.28 倍：一個是圈、一個是 rad，改「欄位對應」表裡的倍率再讀一次。' : deg ? '位置和目標剛好差 57.3 倍：一個是度、一個是 rad，改「欄位對應」表裡的倍率再讀一次。' : worst > maxErr ? '誤差大到不正常：先確認方向、單位、有沒有卡住，再談調參。' : ''}`,
-        `Max following error ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}. ${turns ? 'Position and target differ by exactly 6.28×: one is in rotations and the other in rad. Change the scale in the field mapping table and read again.' : deg ? 'Position and target differ by exactly 57.3×: one is in degrees and the other in rad. Change the scale in the field mapping table and read again.' : worst > maxErr ? 'The error is abnormally large: check direction, units and whether it’s stuck before tuning.' : ''}`,
+        `最大跟隨誤差 ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}。${stepped ? '記到的目標是一次跳到終點，不是 Motion Magic 每一刻的軌跡，所以不能算跟隨誤差。「目標位置」改選 ClosedLoopReference（SPARK 是 MAXMotion 的 setpoint 位置）；日誌裡沒有這個欄位就照 4F 單元一加上再錄。' : turns ? '位置和目標剛好差 6.28 倍：一個是圈、一個是 rad，改「欄位對應」表裡的倍率再讀一次。' : deg ? '位置和目標剛好差 57.3 倍：一個是度、一個是 rad，改「欄位對應」表裡的倍率再讀一次。' : worst > maxErr ? '誤差大到不正常：先確認方向、單位、有沒有卡住，再談調參。' : ''}`,
+        `Max following error ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}. ${stepped ? 'The logged target jumps straight to the end point instead of following the Motion Magic profile, so following error can’t be computed. Map “Target position” to ClosedLoopReference (on SPARK, the MAXMotion setpoint position); if the log doesn’t have it, add it as shown in 4F unit 1 and record again.' : turns ? 'Position and target differ by exactly 6.28×: one is in rotations and the other in rad. Change the scale in the field mapping table and read again.' : deg ? 'Position and target differ by exactly 57.3×: one is in degrees and the other in rad. Change the scale in the field mapping table and read again.' : worst > maxErr ? 'The error is abnormally large: check direction, units and whether it’s stuck before tuning.' : ''}`,
       ),
       spans: spansOf(time, big, mask),
+      ...(stepped || turns || deg ? { wrongField: true } : {}),
     })
   }
 

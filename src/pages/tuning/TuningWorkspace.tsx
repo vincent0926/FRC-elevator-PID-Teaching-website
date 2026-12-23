@@ -175,6 +175,8 @@ export function TuningWorkspace<P>(props: TuningWorkspaceProps<P>) {
   const { fallbackGains } = props
   const refusalOsc = useMemo(() => {
     if (!log || !report || report.ok) return null
+    // 欄位或單位選錯時，後面的分析都不能信，不要再說是振盪
+    if (report.items.some((i) => i.wrongField)) return null
     return oscillationBehindRefusal(log, estimateRobotGains(log, fallbackGains, undefined, kind)?.gains ?? fallbackGains, kind)
   }, [log, report, fallbackGains, kind])
   const scenario = file?.scenario ? scenarios.find((s) => s.id === file.scenario) : undefined
