@@ -25,7 +25,8 @@ const armUnit = (u: string) => u.replace(/^m/, 'rad')
  * 選單裡把欄位名稱的最後一段放前面：/Elevator/ClosedLoopReferenceMeters 和
  * /Elevator/ClosedLoopReferenceSlopeMetersPerSec 前面都一樣，選單寬度不夠時被截掉的是後面，兩個會看起來一模一樣。
  */
-export function entryLabel(e: { name: string; count: number }): string {
+export function entryLabel(e: { name: string; count: number; type?: string }): string {
+  if (e.type?.endsWith('[]')) return t(`${entryLabel({ name: e.name, count: e.count })}・陣列，用第一個`, `${entryLabel({ name: e.name, count: e.count })} · array, uses the first value`)
   const i = e.name.lastIndexOf('/')
   if (i <= 0 || i === e.name.length - 1) return t(`${e.name}（${e.count} 筆）`, `${e.name} (${e.count} records)`)
   return t(`${e.name.slice(i + 1)}（${e.name.slice(0, i)}，${e.count} 筆）`, `${e.name.slice(i + 1)} (${e.name.slice(0, i)}, ${e.count} records)`)

@@ -34,7 +34,7 @@ export interface RoleDef {
 export const ROLES: RoleDef[] = [
   { key: 'position', label: t('位置', 'Position'), unit: 'm', required: true, lengthUnit: true, patterns: [/\/PositionMeters$/i, /elevator.*\/position/i, /\/position$/i, /height/i] },
   { key: 'velocity', label: t('速度', 'Velocity'), unit: 'm/s', required: true, lengthUnit: true, patterns: [/\/VelocityMetersPerSec$/i, /elevator.*\/velocity/i, /\/velocity$/i] },
-  { key: 'reference', label: t('目標位置（閉迴路參考）', 'Target position (closed-loop reference)'), unit: 'm', required: true, lengthUnit: true, patterns: [/\/ClosedLoopReferenceMeters$/i, /ClosedLoopReference$/i, /setpoint(position)?$/i, /\/goal/i] },
+  { key: 'reference', label: t('目標位置（閉迴路參考）', 'Target position (closed-loop reference)'), unit: 'm', required: true, lengthUnit: true, patterns: [/\/ClosedLoopReferenceMeters$/i, /ClosedLoopReference$/i, /setpoint(position)?(meters|rad)?$/i, /\/goal/i] },
   { key: 'referenceSlope', label: t('參考速度', 'Reference velocity'), unit: 'm/s', required: false, lengthUnit: true, patterns: [/\/ClosedLoopReferenceSlopeMetersPerSec$/i, /ReferenceSlope/i, /setpointvelocity/i] },
   { key: 'appliedVolts', label: t('輸出電壓', 'Output voltage'), unit: 'V', required: true, lengthUnit: false, patterns: [/\/AppliedVolts$/i, /MotorVoltage$/i, /appliedvolt/i, /volts?$/i] },
   { key: 'statorCurrent', label: t('Stator 電流', 'Stator current'), unit: 'A', required: false, lengthUnit: false, patterns: [/\/StatorCurrentAmps$/i, /statorcurrent/i, /current(amps)?$/i] },
@@ -77,6 +77,36 @@ const ARM_PATTERNS: Partial<Record<RoleKey, RegExp[]>> = {
 
 export type LogMechanism = 'elevator' | 'arm'
 
+/** 這些機構的欄位一定不是要找的（底盤、定位） */
+const NOT_MECHANISM = /\b(drive|swerve|module\d*|gyro|vision|odometry|poseestimator)\b/i
+
+/** 欄位屬於哪個子系統：去掉 AdvantageKit、NetworkTables 的共同開頭後的資料夾，例如 /RealOutputs/Shooter/Setpoint → ['shooter'] */
+function folders(name: string): string[] {
+  const parts = name.replace(/^NT:/i, '').split('/').filter(Boolean).slice(0, -1).map((x) => x.toLowerCase())
+  while (parts.length && /^(advantagekit|realoutputs|replayoutputs|smartdashboard|shuffleboard)$/.test(parts[0])) parts.shift()
+  return parts
+}
+
+/** 兩個欄位從開頭算有幾層資料夾一樣 */
+export function sharedFolders(a: string, b: string): number {
+  const x = folders(a)
+  const y = folders(b)
+  let n = 0
+  while (n < x.length && n < y.length && x[n] === y[n]) n++
+  return n
+}
+
+/**
+ * 同一個機構才能一起分析：電壓、電流不能拿別的機構的來湊（決策 187）。
+ * 名稱有寫機構、或跟主欄位（位置／轉速）同一個資料夾才算；兩個都在最上層也算。
+ */
+export function sameMechanism(name: string, main: string | null, word: RegExp): boolean {
+  if (word.test(name)) return true
+  if (!main) return false
+  // 較淺的那個資料夾要整個相同：/Superstructure/Arm 和 /Superstructure/Elevator 不是同一個機構
+  return sharedFolders(name, main) === Math.min(folders(name).length, folders(main).length) && !folders(name).length === !folders(main).length
+}
+
 export function emptyMapping(): FieldMapping {
   return Object.fromEntries(ROLES.map((r) => [r.key, { entry: null, scale: 1 }])) as FieldMapping
 }
@@ -85,6 +115,7 @@ function score(role: RoleDef, e: WpilogEntryInfo, mech: LogMechanism): number {
   if (!NUMERIC_TYPES.has(e.type) || e.count === 0) return 0
   if (role.key === 'enabled' && e.type !== 'boolean') return 0
   if (role.key !== 'enabled' && e.type === 'boolean') return 0
+  if (NOT_MECHANISM.test(e.name)) return 0
   const patterns = mech === 'arm' ? [...(ARM_PATTERNS[role.key] ?? []), ...role.patterns] : role.patterns
   for (let i = 0; i < patterns.length; i++) {
     if (patterns[i].test(e.name)) {
@@ -112,13 +143,18 @@ export function suggestMapping(entries: WpilogEntryInfo[], previous?: Partial<Fi
       }
     }
   }
+  const word = mech === 'arm' ? /arm|pivot|wrist/i : /elevator|lift/i
   for (const r of ROLES) {
     if (map[r.key].entry) continue
+    const main = r.key === 'position' ? null : map.position.entry
+    const anywhere = r.key === 'position' || r.key === 'supplyVoltage' || r.key === 'enabled'
     let best: WpilogEntryInfo | null = null
     let bestScore = 0
     for (const e of entries) {
       if (taken.has(e.name)) continue
-      const s = score(r, e, mech)
+      let s = score(r, e, mech)
+      if (s <= 0 || !(anywhere || sameMechanism(e.name, main, word))) continue
+      if (main && !anywhere) s += 6 * sharedFolders(e.name, main)
       if (s > bestScore) {
         bestScore = s
         best = e
@@ -141,18 +177,53 @@ export const CYCLE_ENTRY = '/Timestamp'
 
 /**
  * 時間軸：AdvantageKit 只在數值改變時寫入，機構停住時位置不會有新紀錄，
- * 只用位置欄位的時間會把停住的那幾秒當成掉資料（決策 182）。有每個週期的時間就用它，沒有才用主欄位的。
+ * 只用位置欄位的時間會把停住的那幾秒當成掉資料（決策 182）。有每個週期的時間就用它。
+ * 沒有的話（WPILib DataLogManager 也只在數值改變時寫）用主欄位的，中間的空檔用取樣最密的欄位補；
+ * 全部欄位都沒資料才是真的掉資料（決策 191）。
  */
 export function timeBase(series: Map<string, Series>, main: Series): Float64Array {
   const cycle = series.get(CYCLE_ENTRY)?.t
-  if (!cycle || cycle.length < main.t.length) return main.t
-  return cycle.filter((x) => x >= main.t[0])
+  if (cycle && cycle.length >= main.t.length) return cycle.filter((x) => x >= main.t[0])
+  let dense: Float64Array = new Float64Array(0)
+  for (const s of series.values()) if (s !== main && s.t.length > dense.length) dense = s.t
+  const n = main.t.length
+  if (n < 3 || dense.length < 3) return main.t
+  const steps = Array.from({ length: n - 1 }, (_, i) => main.t[i + 1] - main.t[i]).sort((a, b) => a - b)
+  const period = steps[steps.length >> 1]
+  const out: number[] = []
+  let j = 0
+  for (let i = 0; i < n; i++) {
+    out.push(main.t[i])
+    const next = i + 1 < n ? main.t[i + 1] : Infinity
+    if (next - main.t[i] <= 3 * period) continue
+    while (j < dense.length && dense[j] <= main.t[i] + period / 2) j++
+    for (; j < dense.length && dense[j] < next - period / 2; j++) if (dense[j] - out[out.length - 1] > period / 2) out.push(dense[j])
+  }
+  return Float64Array.from(out)
 }
 
 export interface AlignedLog {
   /** 時間（s），見 timeBase */
   t: Float64Array
   cols: Partial<Record<RoleKey, Float64Array>>
+}
+
+/**
+ * 去掉第一次 Enable 前、最後一次 Disable 後的資料（各留 2 秒）：比賽日誌前後常有十分鐘沒在動，
+ * 圖會被壓到看不見（決策 192）。沒有 Enable 欄位、從沒 Enable 過就不動。
+ */
+export function trimToEnabled<K extends string>(log: { t: Float64Array; cols: Partial<Record<K, Float64Array>> }): { t: Float64Array; cols: Partial<Record<K, Float64Array>> } {
+  const { t: time, cols } = log
+  const en = (cols as Partial<Record<string, Float64Array>>).enabled
+  const first = en?.indexOf(1) ?? -1
+  if (!en || first < 0) return log
+  let [a, b] = [first, en.lastIndexOf(1)]
+  const [from, to] = [time[a] - 2, time[b] + 2]
+  while (a > 0 && time[a - 1] >= from) a--
+  while (b < time.length - 1 && time[b + 1] <= to) b++
+  const out: Partial<Record<K, Float64Array>> = {}
+  for (const k of Object.keys(cols) as K[]) out[k] = cols[k]!.slice(a, b + 1)
+  return { t: time.slice(a, b + 1), cols: out }
 }
 
 /**
@@ -183,5 +254,5 @@ export function alignSeries(series: Map<string, Series>, map: FieldMapping): Ali
     delete cols.closedLoopOutput
     delete cols.feedforwardOutput
   }
-  return { t: time, cols }
+  return trimToEnabled({ t: time, cols })
 }

@@ -1,5 +1,5 @@
 import { t } from '../lang'
-import { timeBase } from '../log/fieldMap'
+import { sameMechanism, sharedFolders, timeBase, trimToEnabled } from '../log/fieldMap'
 import type { Series, WpilogEntryInfo } from '../log/reader'
 import { NUMERIC_TYPES } from '../log/wpilog'
 import { WpilogWriter } from '../log/wpilogWriter'
@@ -28,10 +28,10 @@ export interface FlywheelRoleDef {
 export const FLYWHEEL_ROLES: FlywheelRoleDef[] = [
   { key: 'velocity', label: t('實際轉速', 'Actual speed'), unit: 'rad/s', required: true, speed: true, patterns: [/(flywheel|shooter).*\/Velocity(RadPerSec|RPS|RPM|RotPerSec)?$/i, /\/Velocity(RadPerSec|RPS|RPM|RotPerSec)$/i, /(flywheel|shooter).*velocity/i, /\/velocity$/i] },
   { key: 'reference', label: t('目標轉速', 'Target speed'), unit: 'rad/s', required: true, speed: true, patterns: [/\/ClosedLoopReference(RadPerSec|RPS|RPM|RotPerSec)?$/i, /(flywheel|shooter).*(setpoint|target|goal|reference)/i, /(setpoint|target|goal)\w*$/i] },
-  { key: 'appliedVolts', label: t('輸出電壓', 'Output voltage'), unit: 'V', required: true, speed: false, patterns: [/(flywheel|shooter).*\/(AppliedVolts|MotorVoltage)$/i, /\/(AppliedVolts|MotorVoltage)$/i, /appliedvolt/i] },
+  { key: 'appliedVolts', label: t('輸出電壓', 'Output voltage'), unit: 'V', required: true, speed: false, patterns: [/(flywheel|shooter).*(AppliedVolts|MotorVoltages?)$/i, /\/(AppliedVolts|MotorVoltages?)$/i, /appliedvolt/i] },
   { key: 'feedforwardOutput', label: t('前饋輸出', 'Feedforward output'), unit: 'V', required: false, speed: false, patterns: [/ClosedLoopFeedForward(Volts)?$/i, /feedforward(volts|output)?$/i] },
   { key: 'closedLoopOutput', label: t('回授輸出（P+I+D）', 'Feedback output (P+I+D)'), unit: 'V', required: false, speed: false, patterns: [/ClosedLoopOutput(Volts)?$/i, /feedback(volts|output)?$/i] },
-  { key: 'statorCurrent', label: t('Stator 電流', 'Stator current'), unit: 'A', required: false, speed: false, patterns: [/(flywheel|shooter).*\/StatorCurrent(Amps)?$/i, /statorcurrent/i] },
+  { key: 'statorCurrent', label: t('Stator 電流', 'Stator current'), unit: 'A', required: false, speed: false, patterns: [/(flywheel|shooter).*StatorCurrents?(Amps)?$/i, /statorcurrent/i] },
   { key: 'supplyVoltage', label: t('電池電壓', 'Battery voltage'), unit: 'V', required: false, speed: false, patterns: [/(flywheel|shooter).*\/SupplyVoltage$/i, /BatteryVoltage$/i, /SupplyVoltage$/i] },
   { key: 'enabled', label: t('Enable 狀態', 'Enabled'), unit: '', required: false, speed: false, patterns: [/DriverStation\/Enabled$/i, /enabled$/i] },
 ]
@@ -58,6 +58,9 @@ export function flywheelOptions(r: FlywheelRoleDef, entries: WpilogEntryInfo[]):
   return entries.filter((e) => usable(r, e))
 }
 
+const WHEEL = /fly ?wheel|shooter/i
+const NOT_WHEEL = /offset|error|hood|turret|pivot|index|feeder|kicker|roller|intake|drive|swerve/i
+
 export function suggestFlywheelMapping(entries: WpilogEntryInfo[], previous?: Partial<FlywheelMapping>): FlywheelMapping {
   const map = Object.fromEntries(FLYWHEEL_ROLES.map((r) => [r.key, { entry: null, scale: 1 }])) as FlywheelMapping
   const taken = new Set<string>()
@@ -70,13 +73,29 @@ export function suggestFlywheelMapping(entries: WpilogEntryInfo[], previous?: Pa
   }
   for (const r of FLYWHEEL_ROLES) {
     if (map[r.key].entry) continue
-    for (const p of r.patterns) {
-      const hit = entries.find((e) => usable(r, e) && !taken.has(e.name) && p.test(e.name))
-      if (!hit) continue
-      map[r.key] = { entry: hit.name, scale: r.speed ? guessSpeedScale(hit.name) : 1 }
-      taken.add(hit.name)
-      break
+    const main = r.key === 'velocity' ? null : map.velocity.entry
+    const anywhere = r.key === 'supplyVoltage' || r.key === 'enabled'
+    let best: WpilogEntryInfo | null = null
+    let bestScore = 0
+    for (const e of entries) {
+      if (!usable(r, e) || taken.has(e.name)) continue
+      const i = r.patterns.findIndex((p) => p.test(e.name))
+      if (i < 0) continue
+      // 決策 187：不拿別的機構的電壓、電流來湊；差值、跟隨馬達、同一個資料夾的砲台角度都不要
+      if (!anywhere && (NOT_WHEEL.test(e.name) || !(r.key === 'velocity' || sameMechanism(e.name, main, WHEEL)))) continue
+      let s = 100 - 10 * i
+      if (/fly ?wheel/i.test(e.name)) s += 15
+      if (/follower/i.test(e.name)) s -= 8
+      if (/RealOutputs|ReplayOutputs/i.test(e.name) && r.key !== 'reference') s -= 30
+      if (main && !anywhere) s += 6 * sharedFolders(e.name, main)
+      if (s > bestScore) {
+        best = e
+        bestScore = s
+      }
     }
+    if (!best) continue
+    map[r.key] = { entry: best.name, scale: r.speed ? guessSpeedScale(best.name) : 1 }
+    taken.add(best.name)
   }
   return map
 }
@@ -119,7 +138,7 @@ export function alignFlywheel(series: Map<string, Series>, map: FlywheelMapping)
     }
     cols[r.key] = out
   }
-  return { t: time, cols }
+  return trimToEnabled({ t: time, cols })
 }
 
 // ---------- 用模擬產生範例日誌 ----------
