@@ -83,6 +83,72 @@ describe('射球飛輪 2F：資料檢查', () => {
   })
 })
 
+describe('射球飛輪 2F：真的比賽日誌會有的情況（決策 187–189）', () => {
+  const s = makeFlywheelSample('ideal', DEFAULT_FLYWHEEL, 0.235)
+  const item = (log: FlywheelLog, key: string) => checkFlywheelLog(log, LIMIT).items.find((i) => i.key === key)!
+  const noisy = (k: number) => s.log.cols.velocity!.map((v, i) => v * (1 + k * Math.sin(i * 2.39996)))
+  /** 前面接一段：目標還在，但機構沒在控制轉速 */
+  const prefix = (ref: number, vel: number, volts: number): FlywheelLog => {
+    const n = 200
+    const fill: Record<string, number> = { reference: ref, velocity: vel, appliedVolts: volts, enabled: 1, supplyVoltage: 12.5 }
+    const dt = 0.02
+    const t0 = s.log.t[0]
+    const join = (head: number[], tail: Float64Array) => Float64Array.from([...head, ...tail])
+    return {
+      t: join(Array.from({ length: n }, (_, i) => t0 - (n - i) * dt), s.log.t),
+      cols: Object.fromEntries(Object.entries(s.log.cols).map(([k, v]) => [k, join(Array(n).fill(fill[k] ?? 0), v!)])),
+    }
+  }
+  it('速度量測有 ±1.2% 雜訊時不說振盪', () => {
+    const d = diagnoseFlywheel({ t: s.log.t, cols: { ...s.log.cols, velocity: noisy(0.012) } }, s.gains, { statorLimit: LIMIT })
+    expect(d.issues.map((i) => i.key)).not.toContain('oscillation')
+  })
+  it('目標還在但沒在轉、或目標設 2000 rps 當成全開：跳過，不說單位錯', () => {
+    for (const log of [prefix(45 * TAU, 0, 0), prefix(2000 * TAU, 36 * TAU, 9)]) {
+      expect(item(log, 'unit').status).toBe('pass')
+      expect(diagnoseFlywheel(log, s.gains, { statorLimit: LIMIT }).primary).toBeFalsy()
+    }
+  })
+  it('rps 和 rad/s、rpm 弄混時講出是哪兩個', () => {
+    const by = (k: number) => item({ t: s.log.t, cols: { ...s.log.cols, velocity: s.log.cols.velocity!.map((v) => v * k) } }, 'unit').detail
+    expect(by(TAU)).toContain('rps 和 rad/s')
+    expect(by(1 / TAU)).toContain('rps 和 rad/s')
+    expect(by(60)).toContain('rps 和 rpm')
+    expect(by(0.3)).not.toContain('正好')
+  })
+  it('比賽中轉速差不多、電壓又散：不硬拆 kS、kV', () => {
+    const [n, dt] = [100, 0.02]
+    const speeds = [40, 41, 42, 43, 44, 48]
+    const bump = [0.25, -0.3, 0.2, -0.25, 0.3, -0.2]
+    const N = n * speeds.length
+    const at = (f: (k: number) => number) => Float64Array.from({ length: N }, (_, i) => f(Math.floor(i / n)))
+    const w = at((k) => speeds[k] * TAU)
+    const log: FlywheelLog = { t: Float64Array.from({ length: N }, (_, i) => i * dt), cols: { velocity: w, reference: w, appliedVolts: at((k) => 0.1 + 0.13 * speeds[k] + bump[k]), enabled: at(() => 1), supplyVoltage: at(() => 12.5) } }
+    const d = diagnoseFlywheel(log, { ...theory, kS: 0, kV: 0.1 / TAU }, { statorLimit: LIMIT })
+    expect(d.primary?.key).toBe('ffUnknown')
+    expect(d.issues.map((i) => i.key)).not.toContain('friction')
+  })
+  it('2000 rps 全開的比例碰巧像 rad/s 和 rpm，不算數', () => {
+    const base = prefix(2000 * TAU, 36 * TAU * TAU, 9)
+    const log = { t: base.t, cols: { ...base.cols, velocity: base.cols.velocity!.map((v, i) => (i < 200 ? v : v * TAU)) } }
+    expect(item(log, 'unit').detail).toContain('rps 和 rad/s')
+  })
+  it('電池：一瞬間低於 8 V 只提醒，超過 10% 的時間才不給用', () => {
+    const at = (share: number) => item({ t: s.log.t, cols: { ...s.log.cols, supplyVoltage: s.log.t.map((_, i) => (i % 100 < share * 100 ? 7.5 : 12.6)) } }, 'battery').status
+    expect(at(0.03)).toBe('warn')
+    expect(at(0.3)).toBe('fail')
+  })
+  it('真的比賽日誌的欄位名稱：選 Leader，不拿別的機構的電壓、電流', () => {
+    const e = (name: string, type = 'double') => ({ name, type, count: 100 }) as Parameters<typeof suggestFlywheelMapping>[0][number]
+    const other = ['/Indexer/KickerStatorCurrent', '/Intake/Deploy/MotorVoltage', '/RealOutputs/Shooter/Flywheel Setpoint', '/RealOutputs/Shooter/Hood Setpoint', '/RealOutputs/Shooter/Velocity Offset', '/Shooter/HoodMotorVoltage', '/Shooter/HoodStatorCurrent', '/Shooter/HoodVelocity', '/SystemStats/BatteryVoltage'].map((n) => e(n))
+    const pair = (n: string) => ['MotorVoltage', 'StatorCurrent', 'Velocity'].map((k) => e(`/Shooter/${n}${k}`))
+    const a = suggestFlywheelMapping([...other, ...pair('FlywheelFollower'), ...pair('FlywheelLeader')])
+    expect([a.velocity.entry, a.reference.entry, a.appliedVolts.entry, a.statorCurrent.entry]).toEqual(['/Shooter/FlywheelLeaderVelocity', '/RealOutputs/Shooter/Flywheel Setpoint', '/Shooter/FlywheelLeaderMotorVoltage', '/Shooter/FlywheelLeaderStatorCurrent'])
+    const b = suggestFlywheelMapping([...other, e('/Shooter/DrumVelocity'), e('/Shooter/DrumMotorVoltages', 'double[]'), e('/Shooter/DrumStatorCurrents', 'double[]')])
+    expect([b.velocity.entry, b.appliedVolts.entry, b.statorCurrent.entry]).toEqual(['/Shooter/DrumVelocity', '/Shooter/DrumMotorVoltages', '/Shooter/DrumStatorCurrents'])
+  })
+})
+
 describe('射球飛輪欄位對應', () => {
   const e = (name: string, type = 'double') => ({ name, type, count: 100 }) as Parameters<typeof suggestFlywheelMapping>[0][number]
   it('認得範例欄位，也猜得出 RPM', () => {

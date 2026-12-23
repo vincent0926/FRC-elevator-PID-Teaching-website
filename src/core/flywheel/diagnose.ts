@@ -1,6 +1,6 @@
 import { fixed } from '../format'
 import { t } from '../lang'
-import type { CheckItem, CheckReport } from '../analysis/checks'
+import { LOW_BATTERY_SHARE, type CheckItem, type CheckReport } from '../analysis/checks'
 import { START_KP, type FlywheelGains } from './flywheel'
 import type { FlywheelLog } from './log'
 
@@ -22,7 +22,7 @@ export const FLYWHEEL_ISSUE_LABEL: Record<FlywheelIssueKey, string> = {
   friction: t('機構問題：摩擦太大', 'Mechanism problem: too much friction'),
   kV: t('kV 不對', 'kV is wrong'),
   kS: t('kS 不對', 'kS is wrong'),
-  ffUnknown: t('前饋不對，但只有一種轉速，分不出是 kS 還是 kV', 'Feedforward is wrong, but with one speed kS and kV can’t be told apart'),
+  ffUnknown: t('前饋不對，但這份日誌分不出是 kS 還是 kV', 'Feedforward is wrong, but this log can’t tell kS and kV apart'),
   kI: t('kI 太大：起步衝過頭', 'kI too big: overshoots on spin-up'),
   kP: t('kP 太小：射完回來太慢', 'kP too small: slow to recover after a shot'),
   weak: t('射完回來太慢，但馬達已經出全力', 'Slow to recover, but the motor is already at full effort'),
@@ -76,8 +76,14 @@ export interface Plateau {
   ff: number | null
   /** 穩住的樣本中電壓貼著電池的比例 */
   saturated: number
+  /** 量的那段轉速還在爬或還在掉，不能當成穩住 */
+  drifting: boolean
   /** 每秒在平均值上下來回幾次 */
   swings: number
+  /** 整段總共來回幾次；很短的一段次數太少，不能說是振盪 */
+  crossings: number
+  /** 到速後有多少時間離平均值超過 ±2%：連射大部分時間是平的，振盪一直在外面 */
+  away: number
   swingSize: number
   /** 到速後最多衝過目標多少 rad/s（只看從低轉速爬上來的那一下）。不跟平均比：積分放得慢時平均也被拉高 */
   overshoot: number
@@ -87,15 +93,33 @@ export interface Plateau {
 /** 穩住時容許的轉速變化：每秒 4% */
 const SETTLED_SLOPE = 0.04
 const TOL = 0.02
-/** 每秒來回超過這麼多次算振盪（射球造成的掉速沒這麼密） */
-const SWINGING = 8
+/**
+ * 每秒穿過平均值超過這麼多次、大部分時間都在 ±2% 外，才算振盪。真的比賽日誌（連射加量測雜訊）
+ * 沒有一段兩個都超過，模擬的振盪都是 16 次以上、66% 以上的時間在外面（決策 188）。
+ */
+const SWINGING = 14
+/** 有一段在振盪時，其他段只要來回超過這麼多次也一起算 */
+const SWINGING_TOO = 3
+
+const oscillating = (ps: Plateau[]) => (ps.some((p) => p.swings > SWINGING && p.crossings >= 8 && p.away > 0.6) ? ps.filter((p) => p.swings > SWINGING_TOO) : [])
 const MIN_REF = 2 * TAU
 
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
 
-/** 目標轉速不變的每一段，量穩住時的平均、掉速、擺動。statorLimit 0 = 不知道 */
+/**
+ * 目標轉速不變、而且真的在控制轉速的每一段（決策 188）。真的比賽日誌裡，機構沒在轉時目標還留著，
+ * 也有隊伍用 2000 rps 這種到不了的目標代表「開迴路全開」：這些不是資料錯，跳過就好。
+ */
 export function findPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
+  const ps = allPlateaus(log, statorLimit).filter((p) => !(Math.abs(p.volts) < 0.1 && Math.abs(p.vel) < 0.05 * p.ref))
+  // 有三分之一以上對得上，才知道不是單位選錯
+  const ok = ps.filter((p) => p.vel > 0.5 * p.ref && p.vel < 1.5 * p.ref)
+  return ok.length >= ps.length / 3 ? ps.filter((p) => p.vel > 0.1 * p.ref) : ps
+}
+
+/** statorLimit 0 = 不知道 */
+function allPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
   const { t: time, cols } = log
   const vel = cols.velocity!
   const ref = cols.reference!
@@ -136,18 +160,22 @@ export function findPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
 
     let arrive = i0
     while (arrive < i1 && Math.abs(vel[arrive] - level) > TOL * r) arrive++
-    // 擺動：超過平均值 ±1% 算過去另一邊
+    // 擺動：超過平均值 ±2% 算過去另一邊。真的日誌裡速度量測的雜訊就有 ±1%，門檻設 1% 會把雜訊當成振盪
     let side = 0
     let crossings = 0
+    let far = 0
     let hi = 0
     let lo = 0
     for (let i = arrive; i <= i1; i++) {
       const d = vel[i] - level
       hi = Math.max(hi, d)
       lo = Math.min(lo, d)
-      const s = d > 0.01 * r ? 1 : d < -0.01 * r ? -1 : 0
+      const s = d > 0.02 * r ? 1 : d < -0.02 * r ? -1 : 0
       if (s && side && s !== side) crossings++
-      if (s) side = s
+      if (s) {
+        side = s
+        far++
+      }
     }
     // 掉速：比平均值低 2.5% 以上，往回找開始掉的地方，往後找回到 2% 以內
     const dips: Dip[] = []
@@ -179,8 +207,11 @@ export function findPlateaus(log: FlywheelLog, statorLimit = 0): Plateau[] {
       vel: level,
       volts: mean(settled.map((i) => volts[i])),
       ff: cols.feedforwardOutput ? mean(settled.map((i) => cols.feedforwardOutput![i])) : null,
+      drifting: Math.abs(mean(settled.slice(settled.length >> 1).map((i) => vel[i])) - mean(settled.slice(0, settled.length >> 1).map((i) => vel[i]))) > 0.03 * r,
       saturated: settled.filter(pinnedV).length / settled.length,
       swings: crossings / dur,
+      crossings,
+      away: far / (i1 - arrive + 1),
       swingSize: (hi - lo) / 2,
       overshoot: vel[i0] < level - 0.05 * r ? over : 0,
       dips,
@@ -199,6 +230,27 @@ function line(pts: { x: number; y: number; w: number }[]): { a: number; b: numbe
   const my = pts.reduce((s, p) => s + p.w * p.y, 0) / W
   const b = pts.reduce((s, p) => s + p.w * (p.x - mx) * (p.y - my), 0) / pts.reduce((s, p) => s + p.w * (p.x - mx) ** 2, 0)
   return { a: my - b * mx, b }
+}
+
+/** 實際和目標剛好差 2π、60 倍的段落最多時，說出是哪兩個單位弄混；看不出來回傳 null */
+function unitMixUp(ps: Plateau[]): string | null {
+  const pairs: [number, string, string][] = [
+    [TAU, 'rps', 'rad/s'],
+    [60, 'rps', 'rpm'],
+    [60 / TAU, 'rad/s', 'rpm'],
+  ]
+  let best: string | null = null
+  // 數幾種目標，不數幾段：「2000 rps 當成全開」會重複很多次，比例只是碰巧
+  const kinds = (list: Plateau[]) => new Set(list.map((p) => fixed(p.ref / TAU, 0))).size
+  let most = kinds(ps) / 3
+  for (const [k, a, b] of pairs)
+    for (const f of [k, 1 / k]) {
+      const n = kinds(ps.filter((p) => Math.abs(p.vel / p.ref / f - 1) < 0.12))
+      if (n < most || (n === most && best)) continue
+      most = n
+      best = t(`差 ${fixed(f, f < 1 ? 3 : 2)} 倍正好是 ${a} 和 ${b} 弄混：兩個轉速欄位裡有一個單位選錯了，改「欄位對應」表裡的單位再讀一次。`, `A factor of ${fixed(f, f < 1 ? 3 : 2)} is exactly ${a} mixed up with ${b}: one of the two speed fields has the wrong unit. Change it in the field mapping table and read again.`)
+    }
+  return best
 }
 
 export function checkFlywheelLog(log: FlywheelLog, statorLimit: number): CheckReport {
@@ -227,24 +279,26 @@ export function checkFlywheelLog(log: FlywheelLog, statorLimit: number): CheckRe
     items.push({ key: 'steady', label: t('穩定的目標轉速', 'Steady target speed'), status: 'fail', detail: t('找不到「目標轉速不變、維持 0.4 秒以上」的時段。用固定轉速錄（不要跟著距離一直變），照 4F 單元一的動作重錄。', 'No stretch where the target speed holds still for 0.4 s or more. Record at fixed speeds (not one that follows distance), using the motion in 4F unit 1.') })
     return done()
   }
-  items.push({ key: 'steady', label: t('穩定的目標轉速', 'Steady target speed'), status: 'pass', detail: t(`找到 ${ps.length} 段：${ps.map((p) => fixed(p.ref / TAU, 0)).join('、')} rps。`, `Found ${ps.length}: ${ps.map((p) => fixed(p.ref / TAU, 0)).join(', ')} rps.`) })
+  const targets = [...new Set(ps.map((p) => fixed(p.ref / TAU, 0)))]
+  items.push({ key: 'steady', label: t('穩定的目標轉速', 'Steady target speed'), status: 'pass', detail: t(`找到 ${ps.length} 段：${targets.join('、')} rps。`, `Found ${ps.length}: ${targets.join(', ')} rps.`) })
 
   const ratio = median(ps.map((p) => p.vel / p.ref))
   const bad = ratio < 0.5 || ratio > 1.5
+  const mixed = unitMixUp(ps)
   items.push({
     key: 'unit',
     label: t('單位和方向', 'Units and direction'),
     status: bad ? 'fail' : 'pass',
     detail: bad
-      ? t(`穩住時實際轉速是目標的 ${fixed(ratio, 2)} 倍，不合理。${ratio < 0 ? '正負號相反：檢查馬達方向（Inverted）。' : '先檢查兩個轉速欄位的單位（rps、rpm、rad/s）有沒有選錯，再看飛輪有沒有卡住。'}`, `When settled the actual speed is ${fixed(ratio, 2)}× the target, which isn’t plausible. ${ratio < 0 ? 'The signs are opposite: check motor direction (Inverted).' : 'First check the units of the two speed fields (rps, rpm, rad/s), then whether the flywheel is stuck.'}`)
+      ? t(`穩住時實際轉速是目標的 ${fixed(ratio, 2)} 倍，不合理。${ratio < 0 ? '正負號相反：檢查馬達方向（Inverted）。' : mixed ?? '先檢查兩個轉速欄位的單位（rps、rpm、rad/s）有沒有選錯，再看飛輪有沒有卡住。'}`, `When settled the actual speed is ${fixed(ratio, 2)}× the target, which isn’t plausible. ${ratio < 0 ? 'The signs are opposite: check motor direction (Inverted).' : mixed ?? 'First check the units of the two speed fields (rps, rpm, rad/s), then whether the flywheel is stuck.'}`)
       : t(`穩住時實際轉速是目標的 ${fixed(ratio * 100, 0)}%。`, `When settled the actual speed is ${fixed(ratio * 100, 0)}% of the target.`),
   })
 
   const two = line(ps.map((p) => ({ x: p.ref, y: 0, w: 1 }))) !== null
-  items.push({ key: 'speeds', label: t('兩種以上轉速', 'Two or more speeds'), status: two ? 'pass' : 'warn', detail: two ? t('有，分得出 kS 和 kV。', 'Yes, so kS and kV can be told apart.') : t('只有一種轉速：分不出缺的電壓是固定的（kS）還是跟轉速成正比（kV）。建議再錄一段 60% 轉速。', 'Only one speed: can’t tell whether missing voltage is constant (kS) or proportional to speed (kV). Record another stretch at 60% speed.') })
+  items.push({ key: 'speeds', label: t('兩種以上轉速', 'Two or more speeds'), status: two ? 'pass' : 'warn', detail: two ? t('有，才有機會分出 kS 和 kV。', 'Yes, so kS and kV may be told apart.') : t('只有一種轉速：分不出缺的電壓是固定的（kS）還是跟轉速成正比（kV）。建議再錄一段 60% 轉速。', 'Only one speed: can’t tell whether missing voltage is constant (kS) or proportional to speed (kV). Record another stretch at 60% speed.') })
 
   // 一直上下擺的那段，每次擺下去都像掉速，不能算
-  const calm = ps.filter((p) => p.swings <= SWINGING)
+  const calm = oscillating(ps).length ? [] : ps
   const shots = calm.reduce((s, p) => s + p.dips.length, 0)
   items.push({ key: 'shots', label: t('有射球', 'Shots fired'), status: shots ? 'pass' : calm.length ? 'warn' : 'skip', detail: !calm.length ? t('轉速一直在變，數不出射了幾發。', 'The speed never holds still, so shots can’t be counted.') : shots ? t(`看到 ${shots} 次掉速。`, `Saw ${shots} speed drops.`) : t('看不到掉速：沒射球，或飛輪很重、掉得很少。沒有掉速就看不出 kP 夠不夠。', 'No speed drops: no shots, or the flywheel is heavy enough to barely drop. Without drops, kP can’t be judged.') })
 
@@ -253,12 +307,14 @@ export function checkFlywheelLog(log: FlywheelLog, statorLimit: number): CheckRe
     let min = Infinity
     // 一 Enable 就全力起步，第一筆已經被拉低；用最高值代表沒負載時的電壓
     let rest = -Infinity
+    let low = 0
     for (let i = 0; i < n; i++) {
       if (!on(i) || !Number.isFinite(supply[i])) continue
       rest = Math.max(rest, supply[i])
       min = Math.min(min, supply[i])
+      if (supply[i] < 8) low++
     }
-    items.push({ key: 'battery', label: t('電池電壓', 'Battery voltage'), status: min < 8 ? 'fail' : rest < 12 || min < 9 ? 'warn' : 'pass', detail: t(`沒什麼負載時 ${fixed(rest, 1)} V，最低 ${fixed(min, 1)} V。${rest < 12 ? '電池不夠滿，先充電。' : ''}${min < 8 ? '掉到 8 V 以下，roboRIO 可能已經限電，換電池重錄。' : ''}`, `${fixed(rest, 1)} V with little load, lowest ${fixed(min, 1)} V. ${rest < 12 ? 'The battery isn’t full; charge it first. ' : ''}${min < 8 ? 'Below 8 V the roboRIO may have browned out; change the battery and re-record.' : ''}`) })
+    items.push({ key: 'battery', label: t('電池電壓', 'Battery voltage'), status: low > LOW_BATTERY_SHARE * active ? 'fail' : rest < 12 || min < 9 ? 'warn' : 'pass', detail: t(`沒什麼負載時 ${fixed(rest, 1)} V，最低 ${fixed(min, 1)} V。${rest < 12 ? '電池不夠滿，先充電。' : ''}${min < 8 ? `有 ${fixed((low / active) * 100, 1)}% 的時間低於 8 V，${low > LOW_BATTERY_SHARE * active ? '換電池重錄' : '那幾段馬達沒力，看圖時避開'}。` : ''}`, `${fixed(rest, 1)} V with little load, lowest ${fixed(min, 1)} V. ${rest < 12 ? 'The battery isn’t full; charge it first. ' : ''}${min < 8 ? `Below 8 V for ${fixed((low / active) * 100, 1)}% of the time; ${low > LOW_BATTERY_SHARE * active ? 'change the battery and re-record' : 'the motor is weak there, so skip those stretches on the chart'}.` : ''}`) })
   } else items.push({ key: 'battery', label: t('電池電壓', 'Battery voltage'), status: 'skip', detail: t('沒有對應電池電壓欄位，飽和用 12 V 判斷。', 'No battery voltage field mapped; saturation is judged against 12 V.') })
 
   const period = median(dts)
@@ -333,6 +389,19 @@ export interface FlywheelDiagnosis {
   measured: { kS: number; kV: number } | null
 }
 
+/**
+ * 分 kS、kV 的直線。比賽中轉速都差不多，電壓又被射球、電池拉來拉去，硬拆會得到 −0.5～1.3 V 的 kS；
+ * 截距的標準誤差超過 0.15 V 就說分不出來（決策 190）。
+ */
+function splitKsKv(ps: Plateau[]): { a: number; b: number } | null {
+  const fit = line(ps.map((p) => ({ x: p.vel, y: p.volts, w: 1 })))
+  if (!fit || ps.length < 3) return fit
+  const mx = mean(ps.map((p) => p.vel))
+  const sxx = ps.reduce((s, p) => s + (p.vel - mx) ** 2, 0)
+  const s2 = ps.reduce((s, p) => s + (p.volts - fit.a - fit.b * p.vel) ** 2, 0) / (ps.length - 2)
+  return Math.sqrt(s2 * (1 / ps.length + mx ** 2 / sxx)) > 0.15 ? null : fit
+}
+
 /** 前饋差多少伏特以上才算問題 */
 const FF_TOL = 0.12
 /** 射完多久內要回來 s（50 Hz 日誌的解析度是 0.02 s） */
@@ -347,7 +416,7 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
   const spansAll = ps.map((p): [number, number] => [p.t0, p.t1])
   const rps = (v: number, d = 1) => fixed(v / TAU, d)
 
-  const sat = ps.filter((p) => p.saturated > 0.5 && p.vel < 0.985 * p.ref)
+  const sat = ps.filter((p) => p.saturated > 0.5 && !p.drifting && p.vel < 0.985 * p.ref)
   if (sat.length) {
     const p = sat[0]
     issues.push({
@@ -360,7 +429,7 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
     })
   }
 
-  const osc = ps.filter((p) => p.swings > SWINGING)
+  const osc = oscillating(ps)
   if (osc.length) {
     const p = osc[0]
     issues.push({
@@ -375,14 +444,18 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
   }
 
   // 前饋：穩住時轉速不變，電壓全部用來抵摩擦和反電動勢，V = kS + kV·ω，跟回授參數無關
-  const clean = ps.filter((p) => !sat.includes(p) && !osc.includes(p))
-  const fit = line(clean.map((p) => ({ x: p.vel, y: p.volts, w: 1 })))
+  const clean = ps.filter((p) => !sat.includes(p) && !osc.includes(p) && !p.drifting)
+  const fit = splitKsKv(clean)
   const measured = fit ? { kS: fit.a, kV: fit.b } : null
   if (measured) {
     const top = Math.max(...clean.map((p) => p.vel))
     const dS = measured.kS - gains.kS
     const dV = (measured.kV - gains.kV) * top
-    const ev = [t(`${clean.map((p) => `${rps(p.vel)} rps 要 ${fixed(p.volts, 2)} V`).join('、')} → 量到 kS ${fixed(measured.kS, 2)} V、kV ${flywheelGainText('kV', measured.kV)}`, `${clean.map((p) => `${rps(p.vel)} rps takes ${fixed(p.volts, 2)} V`).join(', ')} → measured kS ${fixed(measured.kS, 2)} V, kV ${flywheelGainText('kV', measured.kV)}`)]
+    // 整場比賽有幾十段，列最慢、最快幾段就好
+    const sorted = [...clean].sort((x, y) => x.vel - y.vel)
+    const more = clean.length > 4
+    const shown = more ? [sorted[0], sorted[clean.length >> 1], sorted[clean.length - 1]] : clean
+    const ev = [t(`${shown.map((p) => `${rps(p.vel)} rps 要 ${fixed(p.volts, 2)} V`).join('、')}${more ? `…共 ${clean.length} 段` : ''} → 量到 kS ${fixed(measured.kS, 2)} V、kV ${flywheelGainText('kV', measured.kV)}`, `${shown.map((p) => `${rps(p.vel)} rps takes ${fixed(p.volts, 2)} V`).join(', ')}${more ? `… (${clean.length} stretches)` : ''} → measured kS ${fixed(measured.kS, 2)} V, kV ${flywheelGainText('kV', measured.kV)}`)]
     if (measured.kS > 0.8)
       issues.push({
         key: 'friction',
@@ -409,8 +482,10 @@ export function diagnoseFlywheel(log: FlywheelLog, gains: FlywheelGains, opt: { 
     if (opt.theoryKv && Math.abs(measured.kV / opt.theoryKv - 1) > 0.15)
       notes.push(t(`量到的 kV 跟 1F 理論值差 ${fixed((measured.kV / opt.theoryKv - 1) * 100, 0)}%：檢查 1F 的馬達型號、齒比，還有程式的 SensorToMechanismRatio。`, `Measured kV is ${fixed((measured.kV / opt.theoryKv - 1) * 100, 0)}% off the 1F theory: check the motor model and gear ratio in 1F, and SensorToMechanismRatio in the code.`))
   } else if (clean.length && !osc.length) {
-    const p = clean[0]
-    const miss = p.volts - (gains.kS + gains.kV * p.vel)
+    // 很多段時拿差距在中間的那一段當代表
+    const missOf = (x: Plateau) => x.volts - (gains.kS + gains.kV * x.vel)
+    const p = [...clean].sort((x, y) => missOf(x) - missOf(y))[clean.length >> 1]
+    const miss = missOf(p)
     if (Math.abs(miss) > FF_TOL)
       issues.push({
         key: 'ffUnknown',

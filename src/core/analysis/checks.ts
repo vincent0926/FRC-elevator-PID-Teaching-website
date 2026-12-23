@@ -7,6 +7,9 @@ import { t } from '../lang'
  * 只看機器人 Enable 的時段（有對應 Enabled 欄位時）。
  */
 
+/** 低於 8 V 的時間超過這個比例才不給分析；比賽中底盤加速常會掉一瞬間（決策 189） */
+export const LOW_BATTERY_SHARE = 0.1
+
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
 
 export interface CheckItem {
@@ -109,17 +112,21 @@ export function runDataChecks(log: AlignedLog, opt: CheckOptions): CheckReport {
   if (supply) {
     let min = Infinity
     let first = NaN
+    let low = 0
+    let seen = 0
     for (let i = 0; i < n; i++) {
       if (!mask[i] || !Number.isFinite(supply[i])) continue
       if (Number.isNaN(first)) first = supply[i]
       min = Math.min(min, supply[i])
+      seen++
+      if (supply[i] < 8) low++
     }
-    const status: CheckStatus = min < 8 ? 'fail' : first < 12.3 || min < 10 ? 'warn' : 'pass'
+    const status: CheckStatus = low > LOW_BATTERY_SHARE * seen ? 'fail' : first < 12.3 || min < 10 ? 'warn' : 'pass'
     items.push({
       key: 'battery',
       label: t('電池電壓', 'Battery voltage'),
       status,
-      detail: t(`開始 ${first.toFixed(2)} V，最低 ${min.toFixed(2)} V。${first < 12.3 ? '開始前電池就不夠滿（建議 12.5 V 以上），kG、kV 會被估得偏大。' : ''}${min < 8 ? '掉到 8 V 以下，roboRIO 可能已經限電（brownout）。' : ''}`, `Starts at ${first.toFixed(2)} V, lowest ${min.toFixed(2)} V. ${first < 12.3 ? 'The battery wasn’t full enough at the start (12.5 V or more recommended), so kG and kV will be estimated high. ' : ''}${min < 8 ? 'It dropped below 8 V, so the roboRIO may have browned out.' : ''}`),
+      detail: t(`開始 ${first.toFixed(2)} V，最低 ${min.toFixed(2)} V。${first < 12.3 ? '開始前電池就不夠滿（建議 12.5 V 以上），kG、kV 會被估得偏大。' : ''}${min < 8 ? `有 ${pct(low / seen)} 的時間低於 8 V，${status === 'fail' ? 'roboRIO 可能已經限電（brownout），換電池重錄' : '那幾段馬達沒力，看圖時避開'}。` : ''}`, `Starts at ${first.toFixed(2)} V, lowest ${min.toFixed(2)} V. ${first < 12.3 ? 'The battery wasn’t full enough at the start (12.5 V or more recommended), so kG and kV will be estimated high. ' : ''}${min < 8 ? `Below 8 V for ${pct(low / seen)} of the time; ${status === 'fail' ? 'the roboRIO may have browned out, so change the battery and re-record' : 'the motor is weak there, so skip those stretches on the chart'}.` : ''}`),
     })
   } else items.push({ key: 'battery', label: t('電池電壓', 'Battery voltage'), status: 'skip', detail: t('沒有對應電池電壓欄位。', 'No battery voltage field mapped.') })
 
@@ -151,14 +158,22 @@ export function runDataChecks(log: AlignedLog, opt: CheckOptions): CheckReport {
   if (pos && ref) {
     let worst = 0
     for (let i = 0; i < n; i++) if (mask[i] && Number.isFinite(ref[i])) worst = Math.max(worst, Math.abs(ref[i] - pos[i]))
+    // 真的日誌常見：位置記 rad、目標記圈。比例中位數剛好 2π 就直接講出來
+    const ratios: number[] = []
+    for (let i = 0; i < n; i++) if (mask[i] && Math.abs(ref[i]) > 1e-3 && Number.isFinite(pos[i])) ratios.push(pos[i] / ref[i])
+    ratios.sort((a, b) => a - b)
+    const ratio = ratios[ratios.length >> 1]
+    const near = (k: number) => Math.abs(ratio / k - 1) < 0.1
+    const turns = worst > maxErr && opt.angle && (near(2 * Math.PI) || near(1 / (2 * Math.PI)))
+    const deg = worst > maxErr && opt.angle && (near(180 / Math.PI) || near(Math.PI / 180))
     const big = (i: number) => Math.abs(ref[i] - pos[i]) > maxErr
     items.push({
       key: 'following',
       label: t('跟隨誤差', 'Following error'),
       status: worst > maxErr ? 'fail' : worst > maxErr / 2 ? 'warn' : 'pass',
       detail: t(
-        `最大跟隨誤差 ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}。${worst > maxErr ? '誤差大到不正常：先確認方向、單位、有沒有卡住，再談調參。' : ''}`,
-        `Max following error ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}. ${worst > maxErr ? 'The error is abnormally large: check direction, units and whether it’s stuck before tuning.' : ''}`,
+        `最大跟隨誤差 ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}。${turns ? '位置和目標剛好差 6.28 倍：一個是圈、一個是 rad，改「欄位對應」表裡的倍率再讀一次。' : deg ? '位置和目標剛好差 57.3 倍：一個是度、一個是 rad，改「欄位對應」表裡的倍率再讀一次。' : worst > maxErr ? '誤差大到不正常：先確認方向、單位、有沒有卡住，再談調參。' : ''}`,
+        `Max following error ${opt.angle ? `${((worst * 180) / Math.PI).toFixed(1)}°` : `${(worst * 100).toFixed(1)} cm`}. ${turns ? 'Position and target differ by exactly 6.28×: one is in rotations and the other in rad. Change the scale in the field mapping table and read again.' : deg ? 'Position and target differ by exactly 57.3×: one is in degrees and the other in rad. Change the scale in the field mapping table and read again.' : worst > maxErr ? 'The error is abnormally large: check direction, units and whether it’s stuck before tuning.' : ''}`,
       ),
       spans: spansOf(time, big, mask),
     })

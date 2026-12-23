@@ -151,12 +151,15 @@ export class WpilogStreamParser {
 }
 
 /** 可以轉成單一數字畫圖的型別 */
-export const NUMERIC_TYPES = new Set(['double', 'float', 'int64', 'boolean'])
+export const NUMERIC_TYPES = new Set(['double', 'float', 'int64', 'boolean', 'double[]', 'float[]'])
 
 export function readNumeric(type: string, view: DataView, offset: number, length: number): number {
   switch (type) {
+    // 多顆馬達常把電壓、電流存成陣列：取第一顆（Leader）
+    case 'double[]':
     case 'double':
       return length >= 8 ? view.getFloat64(offset, true) : NaN
+    case 'float[]':
     case 'float':
       return length >= 4 ? view.getFloat32(offset, true) : NaN
     case 'int64':

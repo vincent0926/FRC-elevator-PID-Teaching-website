@@ -335,12 +335,15 @@ const MAX_DRAW = 14
 
 /** 轉速、電壓、電流三張圖，時間軸連動（2F、4F 期末檢核共用） */
 export function FlywheelLogCharts({ log, bands }: { log: FlywheelLog; bands?: [number, number][] }) {
-  const { vel, volt, power } = useMemo(() => {
+  const { vel, volt, power, hidden } = useMemo(() => {
     const c = log.cols
     const rps = (a: Float64Array) => a.map((v) => v / TAU)
     const clip = (a: Float64Array) => a.map((v) => Math.min(MAX_DRAW, Math.max(-MAX_DRAW, v)))
+    // 有隊伍用 2000 rps 這種到不了的目標代表「全開」，照畫會把其他線壓平
+    const top = c.velocity!.reduce((m, v) => Math.max(m, Math.abs(v)), 0) * 10
+    const hidden = top > 0 && c.reference!.some((v) => v > top)
     const vel: ChartSeries[] = [
-      { label: t('目標轉速', 'Target speed'), color: '--steel', dash: true, values: rps(c.reference!) },
+      { label: t('目標轉速', 'Target speed'), color: '--steel', dash: true, values: rps(hidden ? c.reference!.map((v) => (v > top ? NaN : v)) : c.reference!) },
       { label: t('實際轉速', 'Actual speed'), color: '--blue', values: rps(c.velocity!) },
     ]
     const volt: ChartSeries[] = [{ label: t('輸出電壓', 'Output voltage'), color: '--ink-2', values: c.appliedVolts! }]
@@ -348,11 +351,11 @@ export function FlywheelLogCharts({ log, bands }: { log: FlywheelLog; bands?: [n
     if (c.closedLoopOutput) volt.push({ label: t('回授（P+I+D）', 'Feedback (P+I+D)'), ...SERIES_STYLE.feedback, values: clip(c.closedLoopOutput) })
     if (c.supplyVoltage) volt.push({ label: t('電池電壓', 'Battery voltage'), color: '--amber', dash: true, values: c.supplyVoltage })
     const power: ChartSeries[] = c.statorCurrent ? [{ label: t('Stator 電流', 'Stator current'), color: '--amber', values: c.statorCurrent }] : []
-    return { vel, volt, power }
+    return { vel, volt, power, hidden }
   }, [log])
   return (
     <div className="panel stack">
-      <Chart title={t('轉速', 'Speed')} x={log.t} series={vel} height={230} yLabel="rps" syncKey="fw-log" bands={bands} />
+      <Chart title={t('轉速', 'Speed')} x={log.t} series={vel} height={230} yLabel="rps" syncKey="fw-log" bands={bands} note={hidden ? t('目標超過實際最高轉速 10 倍的時段（開迴路全開）沒有畫，也不分析。', 'Stretches where the target is over 10× the top actual speed (open-loop full power) aren’t drawn or analyzed.') : undefined} />
       <Chart title={t('電壓', 'Voltage')} x={log.t} series={volt} height={210} yLabel="V" syncKey="fw-log" bands={bands} note={t('輸出最多就是電池電壓。起步時回授算出來會更大，圖上只畫到 ±14 V。', 'Output can’t exceed battery voltage. During spin-up the computed feedback is larger; the chart only draws up to ±14 V.')} />
       {power.length > 0 && <Chart title={t('電流', 'Current')} x={log.t} series={power} height={150} yLabel="A" syncKey="fw-log" bands={bands} />}
       <p className="small muted" style={{ margin: 0 }}>
