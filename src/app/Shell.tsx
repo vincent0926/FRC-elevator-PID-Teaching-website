@@ -154,6 +154,9 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="track-title small muted">{t(`${trackName}調參工作站`, `${trackName} Tuning Station`)}</span>
             <div className="track-tools">
               <PaletteSelect className="track-btn palette-select" />
+              <button className="track-btn" type="button" onClick={toggleTheme}>
+                {isDark(theme) ? t('淺色', 'Light') : t('深色', 'Dark')}
+              </button>
               <button className="track-btn" type="button" onClick={() => setTrack(null)}>
                 {t('換機構', 'Switch mechanism')}
               </button>
