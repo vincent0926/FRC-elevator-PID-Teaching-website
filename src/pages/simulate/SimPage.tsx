@@ -374,10 +374,10 @@ export function SimPage() {
             </button>
           ))}
         </div>
-        <div style={{ width: 140 }}>
+        <div className="bar-field">
           <NumberField label={t('起始高度', 'Start height')} value={safeStart} onChange={setStart} unit="m" step={0.05} min={0} max={mechanism.travel} />
         </div>
-        <div style={{ width: 140 }}>
+        <div className="bar-field">
           <NumberField label={t('目標高度', 'Target height')} value={goal} onChange={setGoal} unit="m" step={0.05} min={0} max={mechanism.travel} />
         </div>
         {otherPs && (

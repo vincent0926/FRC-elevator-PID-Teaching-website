@@ -369,7 +369,8 @@ label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: va
 .issue.primary { border-left: 4px solid var(--yellow) }
 
 /* 模擬 */
-.bar { min-width: 0; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 16px }
+.bar { min-width: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: flex-end; margin-bottom: var(--sp-4) }
+.bar-field { width: 144px; min-width: 0 }
 .seg { display: inline-flex; gap: 2px; border: 1px solid var(--line-2); border-radius: 10px; padding: 3px; background: var(--panel-2) }
 .seg button { border: 0; border-radius: 7px; background: none; padding: 5px 12px; cursor: pointer; font-size: 13.5px; color: var(--ink-2); transition: background-color .15s ease, color .15s ease }
 .seg button:not(:disabled):hover { color: var(--ink); background: var(--line-2) }
@@ -430,9 +431,10 @@ label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: va
 .scen[open] > summary::before, .unit[open] > summary::before { transform: translateY(-3px) rotate(45deg) }
 .scen > summary:hover::before, .unit > summary:hover::before { border-color: var(--ink) }
 /* 3F 頁首的幾張摺疊卡併成一排；展開的那張佔滿整列，收起時只留標題 */
-.scen-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; margin-bottom: 16px }
+.scen-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3); align-items: start; margin-bottom: var(--sp-4) }
 .scen-row > * { min-width: 0 }
 .scen-row > :not(details), .scen-row > details[open] { grid-column: 1 / -1 }
+.scen-row > details:not([open]) { padding: var(--sp-3) var(--sp-4) }
 .scen-row > details:not([open]) > summary .muted { display: none }
 .scen-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
 .scen-list button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink) }
@@ -520,6 +522,13 @@ details.chart-note > span { display: block; margin-top: 2px }
   .floor .nm { font-size: 12px }
   .floor .lv, .floor[aria-current="page"] .lv { width: auto; height: auto; border: 0; background: none; box-shadow: none }
   main { padding-bottom: 110px }
+  .head { margin-bottom: var(--sp-4); padding-bottom: var(--sp-3) }
+  .scen-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3) }
+  .scen-row > details:not([open]) { flex: 1 1 auto; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm) }
+  .scen-row > details:not([open]) > summary { padding-block: var(--sp-1); gap: var(--sp-1) }
+  .scen-row > :not(details), .scen-row > details[open] { flex: 1 1 100% }
+  .bar { gap: var(--sp-2); margin-bottom: var(--sp-3) }
+  .bar-field { flex: 1 1 120px; width: auto }
   .fields, .fields.three { grid-template-columns: 1fr 1fr }
   .simwrap { grid-template-columns: minmax(0, 1fr) }
   .mini-shaft { display: none }
@@ -575,7 +584,7 @@ details.chart-note > span { display: block; margin-top: 2px }
 .ev-read b { color: var(--ink) }
 .ev-read em { font-style: normal; color: var(--ink-3); margin-left: 2px }
 @media (max-width: 720px) {
-  .simwrap > .elev-view { position: static; display: grid; grid-template-columns: 110px minmax(0, 1fr); height: 240px; align-items: end }
+  .simwrap > .elev-view { position: static; display: grid; grid-template-columns: 110px minmax(0, 1fr); height: 196px; align-items: end }
 }
 .pit { border-top: 1px solid var(--line-2); padding-top: 6px; margin-top: 10px }
 .pit h3 { margin: 6px 0 }

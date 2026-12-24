@@ -280,10 +280,10 @@ export function ArmSimPage() {
             {t('自訂', 'Custom')}
           </button>
         </div>
-        <div style={{ width: 150 }}>
+        <div className="bar-field">
           <NumberField label={t('起始角度', 'Start angle')} value={start} onChange={setStart} unit="°" step={5} display={R2D} min={-180} max={180} />
         </div>
-        <div style={{ width: 150 }}>
+        <div className="bar-field">
           <NumberField label={t('目標角度', 'Target angle')} value={goal} onChange={setGoal} unit="°" step={5} display={R2D} min={-180} max={180} />
         </div>
         <label className="check">
