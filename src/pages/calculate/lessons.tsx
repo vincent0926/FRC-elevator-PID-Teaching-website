@@ -310,12 +310,14 @@ check: kG × ${f(newtonsPerVolt, 1)} = ${f(ff.kG * newtonsPerVolt, 1)} N = gravi
             '質量是你填的數字：CAD 或估計的質量常常少算螺絲、線材、護板。',
             '馬達用規格表的常數（R、kT、Kv），真的馬達熱了會變。',
             '沒有算摩擦（kS）和齒輪箱效率，所以真的 kG 通常比理論大一點。',
+            '沒有算馬達轉子自己的轉動慣量（原廠沒公布，再乘上齒比平方就不小）：真的 kA 通常比理論大，機構越輕、齒比越大差越多。用 2F 量到的 kA。',
             '串級式等效質量假設每一級都照速度比同步移動，沒有繩子、鏈條的伸長和晃動。',
           ],
           [
             'Masses are the numbers you entered: CAD or estimated masses often miss screws, wiring and panels.',
             'The motor uses spec-sheet constants (R, kT, Kv), which change as a real motor heats up.',
             'Friction (kS) and gearbox efficiency aren’t included, so the real kG is usually a bit bigger than theory.',
+            'The motor rotor’s own inertia isn’t included (vendors don’t publish it, and times the gear ratio squared it’s not small): the real kA is usually bigger than theory, more so for light mechanisms and high ratios. Use the kA measured in 2F.',
             'The cascade equivalent mass assumes every stage moves in sync at its speed ratio, with no rope/chain stretch or wobble.',
           ],
         )}

@@ -76,6 +76,7 @@ export const SIM_SCOPE: { title: string; items: string[] }[] = t([
     title: '沒有模擬',
     items: [
       '馬達發熱（R 變大、出力變小）、電池電量隨時間下降',
+      '馬達轉子自己的轉動慣量（真的 kA 會比理論大；把「實際慣性 / 理論」調大試試）',
       '皮帶、鏈條伸長、背隙、各級晃動；鼓輪纏繞多層時有效半徑變大',
       '黏滯摩擦、隨高度變化的摩擦（除了連續式換級 kG 跳變）',
       'CAN 延遲細節、編碼器量化、控制器韌體的實際演算法（例如 FOC 換相、內部濾波）',
@@ -106,6 +107,7 @@ export const SIM_SCOPE: { title: string; items: string[] }[] = t([
     title: 'Not simulated',
     items: [
       'Motor heating (R rises, output drops), battery charge dropping over time',
+      'The motor rotor’s own inertia (the real kA is bigger than theory; try raising “Actual inertia / theory”)',
       'Belt/chain stretch, backlash, stage wobble; effective drum radius growing as rope wraps in layers',
       'Viscous friction, friction that changes with height (other than the continuous stage-change kG jump)',
       'CAN latency details, encoder quantization, the controller firmware’s actual algorithms (e.g. FOC commutation, internal filtering)',

@@ -69,12 +69,31 @@ function percentileAbs(x: Float64Array, q: number): number {
 }
 
 /**
- * 還沒下過位置目標：控制器的參考讀出來是 0、輸出也是 0，機構停在別的地方（決策 183）。
- * 這段「目標 − 位置」不是跟隨誤差，不能拿來檢查或分析。
+ * 不在位置閉迴路的樣本：控制器的參考讀出來剛好是 0，跟機構停在哪裡無關（決策 183、200）。
+ * 這段「目標 − 位置」不是跟隨誤差，不能拿來檢查或分析。算這幾種：
+ * - 還沒下過目標：輸出也是 0
+ * - 開迴路（歸零、手動給電壓）：前饋、回授都剛好是 0
+ * - 沒記前饋、回授時：Enable 之後一直是 0，然後一次跳到機構目前的位置
  */
-export function noGoalYet(cols: AlignedLog['cols'], i: number): boolean {
-  const { reference: r, position: p, appliedVolts: u } = cols
-  return !!r && !!p && !!u && r[i] === 0 && Math.abs(u[i]) < 0.02 && Math.abs(p[i]) > 0.05
+export function noGoalMask(log: AlignedLog): Uint8Array {
+  const { t: time, cols } = log
+  const { reference: r, position: p, appliedVolts: u, enabled: en, feedforwardOutput: ff, closedLoopOutput: fb } = cols
+  const n = time.length
+  const out = new Uint8Array(n)
+  if (!r || !p || !u) return out
+  const off = (i: number) => (!!en && en[i] !== 1) || !Number.isFinite(r[i])
+  for (let i = 0; i < n; i++) {
+    if (off(i) || r[i] !== 0) continue
+    const a = i
+    while (i + 1 < n && r[i + 1] === 0 && !off(i + 1)) i++
+    const idle = (k: number) => (Math.abs(u[k]) < 0.02 && Math.abs(p[k]) > 0.05) || (!!ff && !!fb && ff[k] === 0 && fb[k] === 0)
+    const next = i + 1
+    const jumpsToHere = (a === 0 || off(a - 1)) && next < n && !off(next) && Math.abs(r[next]) > 0.05 && Math.abs(r[next] - p[next]) < 0.3 * Math.abs(r[next])
+    for (let k = a; k <= i; k++) if (jumpsToHere || idle(k)) out[k] = 1
+    // 每個 CAN 訊號更新的時間不同，頭尾幾格的電壓、前饋可能對不上
+    if (out.subarray(a, i + 1).includes(1)) for (let k = a; k <= i; k++) if (k - a < 3 || i - k < 3) out[k] = 1
+  }
+  return out
 }
 
 export function phaseIs(seg: Segments, i: number, ...ps: Phase[]): boolean {
@@ -87,7 +106,10 @@ export function segment(log: AlignedLog, opt: SegmentOptions = {}): Segments {
   const settleWindow = opt.settleWindow ?? 0.5
   const ref = cols.reference
   if (!ref) throw new Error(t('缺少目標位置欄位，無法切段', 'Missing the target position field, so it can’t be segmented'))
-  const vref = cols.referenceSlope ? Float64Array.from(cols.referenceSlope, (v) => (Number.isFinite(v) ? v : 0)) : derivative(time, ref)
+  const noGoal = noGoalMask(log)
+  // 目標從 0 跳回真的值時，差分會冒出一個假的速度
+  const goal = Float64Array.from(ref, (v, i) => (noGoal[i] || (cols.enabled && cols.enabled[i] !== 1) ? NaN : v))
+  const vref = cols.referenceSlope ? Float64Array.from(cols.referenceSlope, (v) => (Number.isFinite(v) ? v : 0)) : derivative(time, goal)
   const aref = derivative(time, vref)
   const vScale = percentileAbs(vref, 0.98)
   // 只在移動中找加速度量級，靜止時的 0 會把百分位拉低
@@ -101,7 +123,7 @@ export function segment(log: AlignedLog, opt: SegmentOptions = {}): Segments {
   const dir = new Int8Array(n)
   const en = cols.enabled
   for (let i = 0; i < n; i++) {
-    if ((en && en[i] !== 1) || noGoalYet(cols, i)) {
+    if ((en && en[i] !== 1) || noGoal[i]) {
       raw[i] = P.off
       continue
     }

@@ -85,8 +85,22 @@ describe('runDataChecks', () => {
     for (let i = 0; i < 30; i++) ref[i] = u[i] = 0
     const get = (l: AlignedLog) => runDataChecks(l, { statorCurrentLimit: 60 }).items.find((i) => i.key === 'following')!.status
     expect(get({ ...log, cols: { ...log.cols, position: pos, reference: ref, appliedVolts: u } })).toBe('pass')
-    // 有出力就是真的沒跟上
-    u[10] = 4
-    expect(get({ ...log, cols: { ...log.cols, position: pos, reference: ref, appliedVolts: u } })).toBe('fail')
+    // 移動到一半目標變成 0、又有出力：真的沒跟上
+    const mid = ref.map((v, i) => (i >= 60 && i < 90 ? 0 : v))
+    expect(get({ ...log, cols: { ...log.cols, position: pos, reference: mid, appliedVolts: u } })).toBe('fail')
+  })
+
+  it('剛 Enable 先用固定電壓歸零（參考讀到 0）不算跟隨誤差（決策 200）', () => {
+    const log = simLog()
+    const pos = log.cols.position!.map((v) => v + 0.5)
+    const ref = log.cols.reference!.map((v, i) => (i < 30 ? 0 : v + 0.5))
+    const u = log.cols.appliedVolts!.map((v, i) => (i < 30 ? -1.2 : v))
+    const get = (cols: AlignedLog['cols']) => runDataChecks({ ...log, cols: { ...log.cols, position: pos, reference: ref, appliedVolts: u, ...cols } }, { statorCurrentLimit: 60 }).items.find((i) => i.key === 'following')!.status
+    expect(get({})).toBe('pass')
+    // 有記前饋、回授：兩個都是 0 就是開迴路，發生在中間（重新歸零）也認得出來
+    const zero = (x: Float64Array) => x.map((v, i) => (i < 30 || (i >= 60 && i < 90) ? 0 : v))
+    const one = Float64Array.from(ref, () => 0.5)
+    const mid = { reference: zero(ref), closedLoopOutput: zero(one), feedforwardOutput: zero(one) }
+    expect(get(mid)).toBe('pass')
   })
 })

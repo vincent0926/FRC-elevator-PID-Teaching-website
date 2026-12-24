@@ -1,5 +1,5 @@
 import type { AlignedLog } from '../log/fieldMap'
-import { noGoalYet } from './segment'
+import { noGoalMask } from './segment'
 import { t } from '../lang'
 
 /**
@@ -62,9 +62,10 @@ export function runDataChecks(log: AlignedLog, opt: CheckOptions): CheckReport {
   const items: CheckItem[] = []
   const mask = new Uint8Array(n)
   const en = cols.enabled
+  const noGoal = noGoalMask(log)
   let active = 0
   for (let i = 0; i < n; i++) {
-    mask[i] = (!en || en[i] === 1) && !noGoalYet(cols, i) ? 1 : 0
+    mask[i] = (!en || en[i] === 1) && !noGoal[i] ? 1 : 0
     active += mask[i]
   }
   let enabledSeconds = 0

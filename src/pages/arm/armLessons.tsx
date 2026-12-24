@@ -186,12 +186,14 @@ kA = ${f(ff.inertia, 3)} × ${f(R, 4)} / (${f(m.gearRatio, 1)} × ${m.motorCount
             '手臂當成均勻的剛體桿子，負載當成末端的一個點；真的夾爪和遊戲物件有大小。',
             '質量、重心是你填的數字：CAD 常常少算螺絲、線材、護板。重心最好實際量。',
             '沒有算摩擦（kS）、齒輪箱效率和背隙；鏈條、皮帶沒有伸長。',
+            '沒有算馬達轉子自己的轉動慣量（原廠沒公布，再乘上齒比平方就不小）：真的 kA 通常比理論大，機構越輕、齒比越大差越多。用 2F 量到的 kA。',
             '馬達用規格表的常數，熱了會變。',
           ],
           [
             'The arm is treated as a uniform rigid bar and the load as a point at the tip; real grippers and game pieces have size.',
             'Mass and center of mass are the numbers you entered: CAD often misses screws, wiring and panels. Measure the center of mass if you can.',
             'Friction (kS), gearbox efficiency and backlash aren’t included; chains and belts don’t stretch.',
+            'The motor rotor’s own inertia isn’t included (vendors don’t publish it, and times the gear ratio squared it’s not small): the real kA is usually bigger than theory, more so for light mechanisms and high ratios. Use the kA measured in 2F.',
             'The motor uses spec-sheet constants, which change as it heats up.',
           ],
         )}
