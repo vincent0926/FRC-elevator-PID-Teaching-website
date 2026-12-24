@@ -81,7 +81,7 @@ describe('更像真機的日誌', () => {
       expect(run(log, { ...good, kD }).primary?.summary).toContain(text)
       if (kD === 0) expect(issue.change).toBeUndefined()
     }
-    expect(isDerivativeNoise({ detected: true, voltageRms: 2, feedbackRms: 0.3, positionRms: 0.004, frequency: 5, spans: [] }, good)).toBe(false)
+    expect(isDerivativeNoise({ detected: true, voltageRms: 2, feedbackRms: 0.3, positionRms: 0.004, frequency: 5, spans: [], share: 1 }, good)).toBe(false)
   })
 
   it('kS 設太大：建議值不會變成 0（決策 205）', () => {
@@ -90,6 +90,67 @@ describe('更像真機的日誌', () => {
       const c = run(logOf(g, T), g, T).primary?.change
       expect(c).toMatchObject({ kind: 'gain', param: 'kS' })
       if (c?.kind === 'gain') expect(c.to).toBeGreaterThanOrEqual(0.18 - 1e-9)
+    }
+  })
+
+  it('資料乾淨、參數都對 → 沒有問題，也沒有看不出來的參數（決策 208）', () => {
+    const d = run(logOf())
+    expect(d.primary).toBeNull()
+    expect(d.unknown).toEqual([])
+  })
+
+  it('50 Hz 迴圈的延遲會蓋掉摩擦 → kS 列在看不出來，不能算達標（決策 208）', () => {
+    const g = { ...good, kP: (0.4 * (ff.kA + ff.kV * 0.02)) / 0.02 ** 2 }
+    const d = run(logOf(g, 0.02), g, 0.02)
+    expect(d.primary).toBeNull()
+    expect(d.unknown).toContain('kS')
+  })
+
+  it('每個前饋參數設錯：不是點名它，就是列在看不出來，不會當成沒事（決策 208）', () => {
+    const missed: string[] = []
+    for (const T of [0.001, 0.02])
+      for (const [k, bad] of [['kS', 0], ['kG', ff.kG * 0.6], ['kV', ff.kV * 0.8], ['kA', 0]] as const) {
+        const g = { ...good, kP: T === 0.02 ? (0.4 * (ff.kA + ff.kV * 0.02)) / 0.02 ** 2 : 50, [k]: bad }
+        const log = logOf(g, T)
+        for (const cut of [false, true]) {
+          if (cut) delete log.cols.closedLoopOutput
+          const d = run(log, g, T)
+          const said = d.issues.flatMap((i) => [i.key, ...(i.alsoAccept ?? [])]) as string[]
+          if (!said.includes(k) && !(d.unknown as string[]).includes(k)) missed.push(`${k} ${T} ${cut ? '沒有回授欄位' : ''}`)
+        }
+      }
+    expect(missed).toEqual([])
+  })
+
+  it('資料檢查沒過、電壓只有一部分時間來回 → 先叫人放慢，不叫人降 kP（決策 211）', () => {
+    const log = logOf()
+    // 只有前兩成的時間在抖（像動作太快頂到上下限），後面正常
+    const until = log.t[0] + 0.2 * (log.t[log.t.length - 1] - log.t[0])
+    for (let i = 0; i < log.t.length; i++)
+      if (log.t[i] < until) {
+        const swing = Math.sin(2 * Math.PI * 4 * log.t[i])
+        log.cols.appliedVolts![i] += 5 * swing
+        log.cols.position![i] -= (5 / good.kP) * swing
+      }
+    delete log.cols.closedLoopOutput
+    const p = oscillationBehindRefusal(log, good)
+    expect(p?.change).toBeUndefined()
+    expect(p?.summary).toContain('先把 Motion Magic 放慢')
+  })
+
+  it('50 Hz 的 kP、kD 建議有上限；到上限還衝過頭就叫人放慢，不會一直加（決策 213）', () => {
+    const T = 0.02
+    const kDMax = (0.35 * ff.kA) / T
+    for (const kD of [0, 0.5 * kDMax, kDMax]) {
+      const g = { ...good, kP: 10, kD }
+      const log = logOf(g, T)
+      const seg = diagnose(log, runDataChecks(log, { statorCurrentLimit: m.statorCurrentLimit }), g, mm, { controlPeriod: T }).seg
+      // 每次到位都多衝 5 cm 再回來
+      for (const mv of seg.moves) for (let i = mv.profileEndIdx; i < Math.min(log.t.length, mv.profileEndIdx + 8); i++) log.cols.position![i] += 0.05 * Math.sign(log.cols.reference![mv.profileEndIdx] - log.cols.reference![mv.startIdx])
+      const kd = run(log, g, T).issues.find((i) => i.key === 'kD')
+      expect(kd).toBeDefined()
+      if (kD === kDMax) expect(kd!.change?.kind).toBe('motionMagic')
+      else expect(kd!.change?.kind === 'gain' && kd!.change.to).toBeLessThanOrEqual(kDMax + 0.01)
     }
   })
 })

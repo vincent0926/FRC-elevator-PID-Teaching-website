@@ -61,6 +61,20 @@ export interface DiagnosisConfig<P extends { motionMagic: MotionMagic }> {
   }
 }
 
+const GAIN_ORDER = ['kS', 'kG', 'kV', 'kA', 'kP'] as const
+
+/** 看不出來的參數要怎麼補量 */
+function howToCheck(k: (typeof GAIN_ORDER)[number], kind: LogMechanism): string {
+  if (k === 'kS') return t('kS：用 4F 的兩點法直接量，日誌裡的摩擦太小，常常被延遲和雜訊蓋掉。', 'kS: measure it directly with the two-point method in 4F. Friction is small in a log and is often hidden by delay and noise.')
+  if (k === 'kG')
+    return kind === 'arm'
+      ? t('kG：先確認角度零點（手臂水平時是 0°），再用 4F 的兩點法量。', 'kG: check the angle zero first (0° when the arm is level), then measure it with the two-point method in 4F.')
+      : t('kG：用 4F 的兩點法直接量。', 'kG: measure it directly with the two-point method in 4F.')
+  if (k === 'kV') return t('kV：錄久一點的等速段，快、慢兩種速度都要，往上往下都要。', 'kV: record longer constant-velocity sections, both fast and slow, in both directions.')
+  if (k === 'kP') return t('kP：讓機構停在定點看電壓圖，停住還一直抖就是 kP 太大。', 'kP: hold the mechanism still and watch the voltage chart. If it keeps jittering while stopped, kP is too big.')
+  return t('kA：用比較大的加速度再錄一次；加速太短或太慢，kA 的影響會小到看不見。', 'kA: record again with higher acceleration; if accelerating is too short or gentle, the effect of kA is too small to see.')
+}
+
 export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, report, logName, onHighlight, sim, config }: DiagnosisProps<P> & { config: DiagnosisConfig<P> }) {
   const { kind, gainsOf, text } = config
   const { rounds, addRound, clearRounds } = config.store
@@ -95,6 +109,10 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
     [log, report, base, location, config.statorCurrentLimit, gainsOf, kind],
   )
   const answer: Guess = diag.primary?.key ?? 'none'
+  // 看不出來的參數要講清楚，不能當成達標（決策 208）
+  const unknown = GAIN_ORDER.filter((k) => diag.unknown.includes(k))
+  const unknownNames = unknown.join(t('、', ', '))
+  const passed = !diag.primary && unknown.length === 0
 
   // ---------- 引導模式 ----------
   const [guess, setGuess] = useState<Guess | null>(null)
@@ -219,7 +237,7 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
                       {ISSUE_LABEL[k]}
                     </option>
                   ))}
-                  <option value="none">{t('沒有問題，已經達標', 'No problem, it already passes')}</option>
+                  <option value="none">{t('沒有找到要改的問題', 'No problem to fix found')}</option>
                 </select>
               </span>
             </label>
@@ -261,8 +279,28 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
         {showResult && (
           <div aria-live="polite">
             {!expert && solved && isRight(guess) && <div className="ok">{t('答對了。對照一下下面的數字，跟你寫的理由一樣嗎？', 'Correct. Compare with the numbers below: do they match your reason?')}</div>}
-            {!expert && solved && !isRight(guess) && <div className="note">{t(`答案是「${answer === 'none' ? '沒有問題' : ISSUE_LABEL[answer]}」。讀一下下面的根據，下次試著自己找。`, `The answer is “${answer === 'none' ? 'No problem' : ISSUE_LABEL[answer]}”. Read the evidence below and try to find it yourself next time.`)}</div>}
-            {diag.primary ? <IssueCard issue={diag.primary} kind={kind} primary /> : <div className="ok">{t('前饋和 PID 都沒有明顯問題：回授輸出很小，到位時間與超越量都在容許範圍內。', 'No obvious feedforward or PID problem: feedback output is small, and settling time and overshoot are within limits.')}</div>}
+            {!expert && solved && !isRight(guess) && <div className="note">{t(`答案是「${answer === 'none' ? '沒有找到要改的問題' : ISSUE_LABEL[answer]}」。讀一下下面的根據，下次試著自己找。`, `The answer is “${answer === 'none' ? 'No problem to fix found' : ISSUE_LABEL[answer]}”. Read the evidence below and try to find it yourself next time.`)}</div>}
+            {diag.primary ? (
+              <IssueCard issue={diag.primary} kind={kind} primary />
+            ) : passed ? (
+              <div className="ok">{t('前饋和 PID 都沒有明顯問題：回授輸出很小，到位時間與超越量都在容許範圍內。', 'No obvious feedforward or PID problem: feedback output is small, and settling time and overshoot are within limits.')}</div>
+            ) : (
+              <div className="note">{t(`沒有找到要改的問題，但這份日誌看不出 ${unknownNames} 對不對，所以還不能說達標。`, `No problem to fix was found, but this log can’t show whether ${unknownNames} ${unknown.length > 1 ? 'are' : 'is'} right, so it doesn’t count as passed yet.`)}</div>
+            )}
+            {unknown.length > 0 && (
+              <div className="small" style={{ marginTop: 10 }}>
+                <b>{t(`這份日誌看不出來的參數：${unknownNames}`, `Gains this log can’t judge: ${unknownNames}`)}</b>
+                {diag.primary && t('（先不要改，處理完上面的問題再看）', ' (leave them alone until the problem above is fixed)')}
+                {!diag.primary && (
+                  <ul style={{ paddingLeft: 18, margin: '4px 0 0' }}>
+                    {unknown.map((k) => (
+                      <li key={k}>{howToCheck(k, kind)}</li>
+                    ))}
+                    {!log.cols.closedLoopOutput && <li>{t('這份日誌沒有 ClosedLoopOutput。照範例程式記錄這一欄再錄一次，看得出來的會變多。', 'This log has no ClosedLoopOutput. Log it like the example code and record again; more can be judged then.')}</li>}
+                  </ul>
+                )}
+              </div>
+            )}
             {expert && diag.issues.length > 1 && (
               <details style={{ marginTop: 10 }}>
                 <summary className="small" style={{ cursor: 'pointer' }}>
@@ -322,13 +360,13 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
 
       {(applied || (showResult && !diag.primary)) && (
         <div className="panel" id={`${config.idPrefix}-step-3`}>
-          <h2>{t(`步驟 3：${diag.primary ? '上機驗證' : '達標，輸出參數'}`, `Step 3: ${diag.primary ? 'verify on the robot' : 'passed, export the gains'}`)}</h2>
+          <h2>{t(`步驟 3：${diag.primary ? '上機驗證' : passed ? '達標，輸出參數' : '補量看不出來的參數'}`, `Step 3: ${diag.primary ? 'verify on the robot' : passed ? 'passed, export the gains' : 'measure what this log can’t judge'}`)}</h2>
           {diag.primary ? (
             <ol className="small" style={{ paddingLeft: 18, margin: 0 }}>
               {text.verify}
             </ol>
           ) : (
-            <p className="small">{text.passed}</p>
+            <p className="small">{passed ? text.passed : t(`參數先不要改。照步驟 1 列的方法補量 ${unknownNames}，都確認了才算達標。`, `Don’t change any gains yet. Check ${unknownNames} using the methods listed in step 1; it only passes once they’re confirmed.`)}</p>
           )}
         </div>
       )}
