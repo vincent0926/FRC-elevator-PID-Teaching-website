@@ -98,13 +98,20 @@ export function Chart({ title, x, series, height = 220, yLabel, syncKey, bands, 
         legend: { show: true },
         scales: { x: { time: false } },
         axes: [
-          { ...axis(), label: xLabel, labelSize: 16, labelFont: '12px ' + cssVar('--font') },
-          { ...axis(), label: yLabel, labelSize: yLabel ? 16 : 0, labelFont: '12px ' + cssVar('--font'), size: 52 },
+          {
+            ...axis(),
+            size: 24,
+            space: 48,
+            values: (_u, splits) =>
+              splits.map((v, i) => (v == null || !Number.isFinite(v) ? '' : xLabel && i === 0 ? `${+v.toFixed(4)} ${xLabel}` : `${+v.toFixed(4)}`)),
+          },
+          { ...axis(), label: yLabel, labelSize: yLabel ? 14 : 0, labelGap: 2, labelFont: '12px ' + cssVar('--font'), size: 46 },
         ],
         series: [
-          { label: xName },
+          { label: xName, value: (_u, v) => (v == null || !Number.isFinite(v) ? '' : xLabel ? `${+v.toFixed(3)} ${xLabel}` : `${+v.toFixed(3)}`) },
           ...series.map((s, i) => ({
             label: s.label,
+            value: (_u: uPlot, v: number) => (v == null || !Number.isFinite(v) ? '' : `${+v.toFixed(3)}`),
             stroke: cssVar(s.color),
             width: s.width ?? 1.75,
             dash: cues[i].dash,

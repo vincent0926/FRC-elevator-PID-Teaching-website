@@ -387,14 +387,14 @@ label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: va
 .playbar input[type="range"] { flex: 1 1 160px; min-width: 0; accent-color: var(--blue) }
 .playbar .num-w { font-variant-numeric: tabular-nums; min-width: 120px }
 /* 3F 親手調參數：播放列正下方 */
-.tune { border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel-2); padding: 14px 16px }
-.tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
-.tune-head h2 { margin: 0; font-size: 15px }
+.tune { border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel-2); padding: var(--sp-3) var(--sp-4) }
+.tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3) }
+.tune-head h2 { margin: 0; font-size: var(--fs-base) }
 .tune-head > span { flex: 1 1 240px }
 .tune-head > .btn { flex: none }
-.tune-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 12px 20px; margin-top: 10px }
-.tune-group h3 { margin: 0 0 6px; font-size: 13px; color: var(--ink-2) }
-.tune-row { display: grid; grid-template-columns: minmax(0, 1fr) 152px; grid-template-areas: "label label" "range num" "ref ref"; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line-2) }
+.tune-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: var(--sp-3) var(--sp-5); margin-top: var(--sp-2) }
+.tune-group h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2) }
+.tune-row { display: grid; grid-template-columns: minmax(0, 1fr) 152px; grid-template-areas: "label label" "range num" "ref ref"; gap: 2px var(--sp-2); padding: var(--sp-1) 0; border-top: 1px solid var(--line-2) }
 .tune-row:first-of-type { border-top: 0 }
 .tune-label { grid-area: label; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline }
 .tune-row input[type="range"] { grid-area: range; width: 100%; min-width: 0; accent-color: var(--blue); align-self: center }
@@ -407,17 +407,18 @@ label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: va
 .tune-row.changed .tune-label b { color: var(--amber) }
 /* 3F 主圖和滑桿放在一起（決策 166）。窄螢幕：主圖在滑桿上面，捲動時黏在最上方，拖滑桿看得到結果；螢幕太矮就不黏，不然滑桿沒地方放。
    寬螢幕：滑桿一欄、圖一欄。.no-tune 是挑戰模式（沒有滑桿） */
-.sim-live-rest { margin-top: 20px }
-.sim-live-chart { margin-bottom: 16px; background: var(--panel) }
+.sim-live-rest { margin-top: var(--sp-3) }
+.sim-live-rest.stack > * + * { margin-top: var(--sp-3) }
+.sim-live-chart { margin-bottom: var(--sp-3); background: var(--panel) }
 @media (min-height: 640px) and (max-width: 1199px) {
   /* 用鍵盤跳到滑桿時，不要停在黏住的圖底下 */
-  .sim-live-main .tune :is(input, button) { scroll-margin-top: 390px }
-  .sim-live-main .sim-live-chart { position: sticky; top: 0; z-index: 2; padding: 8px 0; border-bottom: 1px solid var(--line-2) }
+  .sim-live-main .tune :is(input, button) { scroll-margin-top: 300px }
+  .sim-live-main .sim-live-chart { position: sticky; top: 0; z-index: 2; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line-2) }
 }
 @media (min-width: 1200px) {
-  .sim-live:not(.no-tune) { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 22px; align-items: start }
+  .sim-live:not(.no-tune) { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 var(--sp-5); align-items: start }
   .sim-live:not(.no-tune) .sim-live-main { display: contents }
-  .sim-live:not(.no-tune) .tune { grid-column: 1; grid-row: 1 / span 2 }
+  .sim-live:not(.no-tune) .tune { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: var(--sp-4) }
   .sim-live:not(.no-tune) .sim-live-chart, .sim-live:not(.no-tune) .sim-live-rest { grid-column: 2 }
   .sim-live:not(.no-tune) .sim-live-rest { margin-top: 0 }
 }
@@ -455,16 +456,21 @@ label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: va
 
 /* 圖表 */
 .chart-box { width: 100%; min-width: 0 }
-.chart-title { font-size: 13px; color: var(--ink-2); margin: 0 0 4px; font-weight: 500 }
-.chart-note { margin: 0 0 4px; line-height: 1.5 }
+.chart-title { font-size: var(--fs-sm); color: var(--ink); margin: 0 0 2px; font-weight: 600 }
+.chart-note { margin: 0 0 2px; line-height: 1.45 }
 details.chart-note > summary { cursor: pointer; list-style: none }
 details.chart-note > summary::-webkit-details-marker { display: none }
 details.chart-note > summary::after { content: " …"; color: var(--ink-3); text-decoration: underline }
 details.chart-note[open] > summary::after { content: none }
 details.chart-note > span { display: block; margin-top: 2px }
-.uplot { font-family: var(--font) }
-.u-legend { font-size: 12.5px; color: var(--ink-2) }
-.u-legend .u-marker { border-radius: 2px }
+.uplot { font-family: var(--font); line-height: 1.3 }
+.u-legend { font-size: var(--fs-xs); color: var(--ink-2); text-align: left; margin: 2px 0 0 }
+.u-inline tr { margin-right: var(--sp-3) }
+.u-series > * { padding: 1px 2px }
+.u-legend th { font-weight: 500 }
+.u-legend .u-marker { width: 9px; height: 9px; border-radius: 2px; margin-right: 4px }
+.u-legend .u-value { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.u-series:has(.u-value:empty) th::after, .u-series .u-value:empty, .u-series:first-child:has(.u-value:empty) { display: none }
 .u-select { background: rgba(47, 111, 222, .12) }
 
 /* 總覽頁的快速開始 */

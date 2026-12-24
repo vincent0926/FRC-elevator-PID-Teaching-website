@@ -365,7 +365,7 @@ function ShotSim({
         <div className="sim-live">
           <div className="sim-live-main">
             <div className="sim-live-chart">
-              <Chart title={t('轉速', 'Speed')} x={result.t} series={charts.vel} height={240} yLabel="rps" syncKey="flywheel" bands={shotBands} cursorX={cursorX} note={t('虛線是目標，實線是飛輪真的轉速。每一發都會往下掉一個缺口，缺口越淺、越快填回來越好。', 'The dashed line is the target and the solid line is the real flywheel speed. Every shot knocks a notch out of it; the shallower the notch and the faster it fills back in, the better.')} />
+              <Chart title={t('轉速', 'Speed')} x={result.t} series={charts.vel} height={184} yLabel="rps" syncKey="flywheel" bands={shotBands} cursorX={cursorX} note={t('虛線是目標，實線是飛輪真的轉速。每一發都會往下掉一個缺口，缺口越淺、越快填回來越好。', 'The dashed line is the target and the solid line is the real flywheel speed. Every shot knocks a notch out of it; the shallower the notch and the faster it fills back in, the better.')} />
             </div>
             <section className="tune" aria-label={t('親手調參數', 'Tune it yourself')}>
               <div className="tune-head">
@@ -458,8 +458,8 @@ function ShotSim({
             </section>
           </div>
           <div className="sim-live-rest stack">
-            <Chart title={t('電壓（前饋 + 回授）', 'Voltage (feedforward + feedback)')} x={result.t} series={charts.volt} height={190} yLabel="V" syncKey="flywheel" bands={shotBands} cursorX={cursorX} note={t('綠線是前饋（kS + kV·目標轉速 + kA·加速度），紅線是回授（看誤差補的）。穩定轉的時候紅線應該接近 0。', 'The green line is feedforward (kS + kV·target speed + kA·acceleration) and the red line is feedback (making up the error). At steady speed the red line should be near 0.')} />
-            <Chart title={t('電流', 'Current')} x={result.t} series={charts.cur} height={170} yLabel="A" syncKey="flywheel" bands={shotBands} cursorX={cursorX} note={t('貼著電流限制時馬達已經出全力，調 PID 沒有用。', 'When it’s pinned at the current limit the motor is already giving everything, and tuning PID won’t help.')} />
+            <Chart title={t('電壓（前饋 + 回授）', 'Voltage (feedforward + feedback)')} x={result.t} series={charts.volt} height={144} yLabel="V" syncKey="flywheel" bands={shotBands} cursorX={cursorX} note={t('綠線是前饋（kS + kV·目標轉速 + kA·加速度），紅線是回授（看誤差補的）。穩定轉的時候紅線應該接近 0。', 'The green line is feedforward (kS + kV·target speed + kA·acceleration) and the red line is feedback (making up the error). At steady speed the red line should be near 0.')} />
+            <Chart title={t('電流', 'Current')} x={result.t} series={charts.cur} height={124} yLabel="A" syncKey="flywheel" bands={shotBands} cursorX={cursorX} note={t('貼著電流限制時馬達已經出全力，調 PID 沒有用。', 'When it’s pinned at the current limit the motor is already giving everything, and tuning PID won’t help.')} />
           </div>
         </div>
       </div>
