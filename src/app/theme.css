@@ -618,8 +618,8 @@ details.chart-note > span { display: block; margin-top: 2px }
 .ch-car { fill: var(--yellow) }
 .ch-base { fill: var(--ink-3) }
 .ch-pivot { fill: var(--panel); stroke: var(--ink); stroke-width: 2 }
-.track-btn { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; color: inherit; padding: 2px 8px; font-size: 12px; cursor: pointer }
-select.track-btn { padding-right: 24px; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%); background-position: calc(100% - 14px) 55%, calc(100% - 10px) 55%; background-size: 4px 4px; background-repeat: no-repeat }
+.track-btn { display: inline-flex; align-items: center; justify-content: center; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; color: inherit; padding: 2px var(--sp-2); font-size: var(--fs-xs); line-height: 1.2; white-space: nowrap; cursor: pointer }
+select.track-btn { padding-right: 20px; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%); background-position: calc(100% - 12px) 55%, calc(100% - 8px) 55%; background-size: 4px 4px; background-repeat: no-repeat }
 /* 進站畫面：隊伍照片當背景（決策 139）。字在照片上，不管哪種風格、深淺色都用白字加深色遮罩，所以變數只在這裡定義 */
 .splash { --photo-ink: #FFFFFF; --photo-ink-2: rgba(255, 255, 255, .88); --photo-scrim: rgba(8, 11, 15, .55); --photo-scrim-2: rgba(8, 11, 15, .82); --photo-shadow: rgba(0, 0, 0, .6); --photo-fallback: #2A3441; --photo-fallback-2: #0E1318; --splash-c1: #F2B705; --splash-c2: #2F6FDE; --splash-c3: #8E44D9; --splash-c4: #E2557A; --splash-c5: #14B8A6; --splash-base: #141B3A; --splash-scrim: rgba(8, 11, 15, .3) }
 .splash { position: relative; overflow: hidden; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; text-align: center; color: var(--photo-ink); background: radial-gradient(900px 480px at 50% 30%, var(--photo-fallback), var(--photo-fallback-2)) }
@@ -646,16 +646,24 @@ select.track-btn { padding-right: 24px; background-image: linear-gradient(45deg,
 .ch-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
 @media (max-width: 560px) { .ch-styles { grid-template-columns: minmax(0, 1fr) } }
 .track-mobile { display: none }
+.track-title { font-size: var(--fs-xs); white-space: nowrap }
+.track-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-left: auto }
+.track-mobile .palette-select { width: 68px; text-overflow: ellipsis }
 /* 右上角中/EN 切換（決策 132） */
 .lang-toggle { position: absolute; top: 10px; right: 10px; z-index: 50; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); box-shadow: var(--lift-shadow) }
-.lang-toggle button { border: 0; border-radius: 999px; background: none; padding: 2px 10px; font-size: 12.5px; cursor: pointer; color: var(--ink-3) }
+.lang-toggle button { border: 0; border-radius: 999px; background: none; padding: 2px 10px; font-size: var(--fs-xs); cursor: pointer; color: var(--ink-3) }
 .lang-toggle button:not([aria-pressed="true"]):hover { color: var(--ink) }
 .lang-toggle button[aria-pressed="true"] { background: var(--yellow); color: var(--yellow-ink); font-weight: 600; cursor: default }
-/* 手機：主內容往下一點，不要跟右上角的中/EN 疊在一起；小按鈕至少 32px 高，手指按得到 */
+.lang-toggle.lang-inline { position: static; z-index: auto; padding: 0; border-color: var(--line); box-shadow: none; align-items: center }
+/* 手機：樓層頁的中/EN 併進頂部工具列，標題不用再被往下推；小按鈕至少 32px 高，手指按得到 */
 @media (max-width: 720px) {
-  main { padding-top: 56px }
+  main { padding-top: var(--sp-4) }
+  main:not(:has(.track-mobile)) { padding-top: 56px }
+  .lang-toggle:has(~ .app) { display: none }
   .lang-toggle button { min-height: 32px; padding: 2px 12px }
-  .track-btn, .btn.small, .btn, .seg button { min-height: 36px }
+  .lang-toggle.lang-inline button { min-height: 32px; padding: 2px 8px }
+  .track-btn { min-height: 32px }
+  .btn.small, .btn, .seg button { min-height: 36px }
   /* 手指按得到：純文字的連結、展開標題也留高度 */
   main summary, main .linkbtn, .site-foot a { padding-block: 6px }
   .check { min-height: 32px }
@@ -674,7 +682,7 @@ select.track-btn { padding-right: 24px; background-image: linear-gradient(45deg,
 .site-foot-stats summary { cursor: pointer; width: fit-content }
 .site-foot-stats p { max-width: 70ch; margin: 8px 0 }
 .course-back { display: inline-block; margin-bottom: 12px; font-size: 14px; font-weight: 600 }
-@media (max-width: 720px) { .track-mobile { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px } }
+@media (max-width: 720px) { .track-mobile { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-1) var(--sp-2); margin-bottom: var(--sp-3) } }
 .arm-derived { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 12px 0 }
 .arm-derived dt { color: var(--ink-3) }
 .arm-derived dd { margin: 0; font-variant-numeric: tabular-nums }
