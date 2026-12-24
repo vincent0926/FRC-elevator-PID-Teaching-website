@@ -109,7 +109,7 @@ export function DiagnosisView<P extends { motionMagic: MotionMagic }>({ log, rep
     [log, report, base, location, config.statorCurrentLimit, gainsOf, kind],
   )
   const answer: Guess = diag.primary?.key ?? 'none'
-  // 看不出來的參數要講清楚，不能當成達標（決策 208）
+  // 看不出來的參數要講清楚，不能當成達標（決策 209）
   const unknown = GAIN_ORDER.filter((k) => diag.unknown.includes(k))
   const unknownNames = unknown.join(t('、', ', '))
   const passed = !diag.primary && unknown.length === 0

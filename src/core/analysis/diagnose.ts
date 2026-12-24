@@ -144,7 +144,7 @@ export function gravityColumn(log: AlignedLog, mech: Mechanism = 'elevator', whi
 }
 
 export interface Diagnosis {
-  /** 這份日誌的證據不夠，看不出對不對的參數（決策 208） */
+  /** 這份日誌的證據不夠，看不出對不對的參數（決策 209） */
   unknown: ('kS' | 'kG' | 'kV' | 'kA' | 'kP')[]
   issues: Issue[]
   primary: Issue | null
@@ -605,10 +605,10 @@ export function isDerivativeNoise(osc: Oscillation, gains: Slot0Gains): boolean 
   return osc.voltageRms > 0 && (gains.kP > 0 || gains.kD > 0) && gains.kP * osc.positionRms < 0.3 * (osc.feedbackRms || osc.voltageRms)
 }
 
-/** 抖動的時間少於這個比例，多半是短距離移動或頂到限制，不是振盪（決策 211） */
+/** 抖動的時間少於這個比例，多半是短距離移動或頂到限制，不是振盪（決策 212） */
 const SPARSE_OSC = 0.06
 
-/** 抖得不夠久，分不出是 kP 太大還是動作太快：兩種情況都先放慢重錄，不叫人降 kP（決策 211） */
+/** 抖得不夠久，分不出是 kP 太大還是動作太快：兩種情況都先放慢重錄，不叫人降 kP（決策 212） */
 const UNSURE_OSC = () => ({
   summary: t('電壓有一部分時間來回打到上下限：可能是動作太快，也可能是 kP 太大在振盪，這份日誌分不出來。先把 Motion Magic 放慢再錄一次；放慢之後還是一直抖，才降 kP。', 'Part of the time the voltage swings between the limits: the move may be too fast, or kP may be too big and causing oscillation; this log can’t tell which. Slow down Motion Magic and record again first. Only lower kP if it still keeps jittering afterwards.'),
   lookAt: t('電壓圖與位置圖：停住的時候還在抖，比較像 kP 太大；只有移動時才來回，比較像動作太快。', 'Voltage and position charts: jitter while stopped points to too much kP; swinging only while moving points to moves that are too fast.'),
@@ -655,7 +655,7 @@ const direction = (i: Issue) => (i.change?.kind === 'gain' ? Math.sign(i.change.
 
 /**
  * 診斷。前饋參數的結論要禁得起檢查：把 Enable 的時間切成三段，輪流拿掉一段重算，
- * 三次都是同一個結論才說，不然改列「看不出來」（決策 209）。
+ * 三次都是同一個結論才說，不然改列「看不出來」（決策 210）。
  */
 export function diagnose(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, motionMagic: { cruiseVelocity: number; acceleration: number }, opt: DiagnoseOptions = {}): Diagnosis {
   const d = diagnoseOnce(log, checks, gains, motionMagic, opt)
@@ -855,7 +855,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
     }
     grazing = total > 0 && cut < 0.01 * total
   } else if (phys.length && phys.every((p) => p.key === 'currentLimit') && !fbCol) {
-    // 沒有回授欄位：不知道控制器要多少電壓，只有一下子碰到上限時看不出出力有沒有被砍（決策 212）
+    // 沒有回授欄位：不知道控制器要多少電壓，只有一下子碰到上限時看不出出力有沒有被砍（決策 213）
     let hit = 0
     let total = 0
     for (let i = 0; i < n; i++) {
@@ -899,7 +899,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
     const f = 0.8
     physical = {
       key: 'physical',
-      // 沒有回授欄位時分不出是動作太快還是參數太大（決策 212）
+      // 沒有回授欄位時分不出是動作太快還是參數太大（決策 213）
       summary: !fbCol
         ? t('馬達有一部分時間碰到輸出或電流上限。可能是動作太快，也可能是前饋、kP 太大，沒有回授輸出欄位分不出來：先把 Motion Magic 放慢再錄一次。', 'The motor hit its output or current limit part of the time. The move may be too fast, or feedforward or kP may be too big; without the feedback output field they can’t be told apart. Slow down Motion Magic first and record again.')
         : t('馬達在部分時間已經全力輸出，這段調任何參數都沒用，先把 Motion Magic 放慢。', 'The motor was at full output part of the time; no gain change helps there, so slow down Motion Magic first.'),
@@ -921,7 +921,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
 
   // ---------- 振盪 ----------
   // 短距離來回移動、機構晃動、出力頂到限制，電壓也會慢慢來回，沒有回授欄位時更像。
-  // 真的振盪會一直出現；加起來不到 6% 時間的，只說「像」，不叫人降 kP（決策 211）
+  // 真的振盪會一直出現；加起來不到 6% 時間的，只說「像」，不叫人降 kP（決策 212）
   const maybeOsc = osc.detected && !isDerivativeNoise(osc, gains) && osc.share < SPARSE_OSC
   if (maybeOsc) {
     notes.push(
@@ -1035,7 +1035,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
     const measured = (k: 'kG' | 'kV' | 'kA', digits: number, unit = '') =>
       plantOk && !(slow && k === 'kA') ? [t(`用整段的電壓、速度、加速度反算，真的需要 ${k} ≈ ${plant![k].toFixed(digits)}${unit}`, `Worked back from voltage, velocity and acceleration over the whole log, it really needs ${k} ≈ ${plant![k].toFixed(digits)}${unit}`)] : []
     // 同樣原因，kG 的門檻也看機構量測的差值（回授方向要一致）
-    // 沒有回授欄位時每一種估法都比較歪，差得夠多才說，kS 往上也只先改七成（決策 208）
+    // 沒有回授欄位時每一種估法都比較歪，差得夠多才說，kS 往上也只先改七成（決策 209）
     const rough = source !== 'logged'
     const thG = Math.max(0.05 * (rough ? 1.15 : slow ? 1.1 : 1), (rough ? (slow ? 0.2 : 0.115) : slow ? 0.11 : 0.1) * Math.abs(gains.kG))
     const kGByPlant = pd.kG !== undefined && Math.abs(pd.kG) > thG && Math.abs(pd.kG) > 3 * plant!.fit.se[1] && Math.sign(pd.kG) === Math.sign(f.dKg) && Math.abs(f.dKg) > 0.4 * thG
@@ -1145,7 +1145,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
     }
     if (slow && !f.ksKvCombined && (Math.abs(f.dKs) > 0.08 || !plantSpeedOk) && !issues.some((i) => i.key === 'kS'))
       notes.push(t('閉迴路在 roboRIO 上跑，延遲會蓋掉摩擦：這份日誌看不出 kS 對不對（差 0.3 V 以內都可能看不到）。要確認 kS，用 4F 的兩點法直接量。', 'The closed loop runs on the roboRIO, and its delay hides friction: this log can’t tell whether kS is right (an error up to 0.3 V may not show). To check kS, measure it directly with the two-point method in 4F.'))
-    // 兩種估法只剩一種能用（量測算出負的摩擦、或根本算不出來），回授又是用減的，或機構在晃：沒辦法核對，前饋不下結論（決策 208）
+    // 兩種估法只剩一種能用（量測算出負的摩擦、或根本算不出來），回授又是用減的，或機構在晃：沒辦法核對，前饋不下結論（決策 209）
     // 例外：有回授欄位、兩種估法都說 kG 差 35% 以上、而且彼此接近，就還是說
     const pd0 = plant ? plant.kG - gains.kG : undefined
     const kGSure = source === 'logged' && pd0 !== undefined && Math.sign(pd0) === Math.sign(f.dKg) && Math.min(Math.abs(pd0), Math.abs(f.dKg)) > 0.35 * Math.abs(gains.kG) && Math.abs(pd0 - f.dKg) < 0.25 * Math.max(Math.abs(pd0), Math.abs(f.dKg))
@@ -1158,7 +1158,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
     } else if (wobble && !(phys.length && !grazing) && !issues.some((i) => ['kG', 'kS', 'kV', 'kA', 'mechanism'].includes(i.key))) {
       issues.push({
         key: 'mechanism',
-        // 手臂的角度零點歪掉幾度，資料看起來跟晃動一樣，分不開，兩個都要講（決策 210）
+        // 手臂的角度零點歪掉幾度，資料看起來跟晃動一樣，分不開，兩個都要講（決策 211）
         summary: arm
           ? t(`回授一直在追，前饋怎麼調都解釋不了：可能是手臂的角度零點歪了${cols.feedforwardOutput ? '' : '、GravityType 沒設成 Arm_Cosine'}，或皮帶、鏈條有彈性、太鬆，每次移動都在晃，也可能是 kP 太大。這份日誌看不準 kS、kV、kA。`, `Feedback keeps chasing something no feedforward change can explain: either the arm’s angle zero is off, ${cols.feedforwardOutput ? '' : 'GravityType isn’t Arm_Cosine, '}or a stretchy or loose belt or chain makes it wobble during every move, or kP is too big. This log can’t judge kS, kV or kA accurately.`)
           : t('每次移動時機構都在晃，回授一直在追：多半是皮帶、鏈條有彈性或太鬆，也可能是 kP 太大，不是前饋錯。這份日誌看不準 kS、kV、kA。', 'The mechanism wobbles during every move and feedback keeps chasing it: most likely a stretchy or loose belt or chain, possibly kP too big, not wrong feedforward. This log can’t judge kS, kV or kA accurately.'),
@@ -1197,7 +1197,7 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
     const overs = moves.map((m) => m.overshoot)
     const overMed = median(overs)
     const settleSpans = spansWhere(time, (i) => seg.phase[i] === PI.settle)
-    // 50 Hz 的延遲讓 kP、kD 有上限，超過只會開始抖：kP 約 0.4·kV/(1.5 格)，kD 約 0.35·kA/一格（決策 213）
+    // 50 Hz 的延遲讓 kP、kD 有上限，超過只會開始抖：kP 約 0.4·kV/(1.5 格)，kD 約 0.35·kA/一格（決策 214）
     const kPMax = slow ? (0.4 * loop.kV) / (1.5 * period) : Infinity
     const kDMax = slow ? (0.35 * (gains.kA || Math.max(0, loop.kA))) / period : Infinity
     const kPTo = round3(Math.min(Math.max(gains.kP * 1.5, 10), kPMax))
@@ -1248,14 +1248,14 @@ function diagnoseOnce(log: AlignedLog, checks: CheckReport, gains: Slot0Gains, m
   }
 
   issues.sort((a, b) => ISSUE_ORDER.indexOf(a.key) - ISSUE_ORDER.indexOf(b.key))
-  // 摩擦和加速都在起步那一刻出現。沒有回授欄位、kA 又錯的時候分不開，kS 等 kA 改好再看（決策 208）
+  // 摩擦和加速都在起步那一刻出現。沒有回授欄位、kA 又錯的時候分不開，kS 等 kA 改好再看（決策 209）
   if (source !== 'logged' && issues.some((i) => i.key === 'kA')) for (let i = issues.length - 1; i >= 0; i--) if (issues[i].key === 'kS' && issues[i].change) issues.splice(i, 1)
 
-  // 馬達已經出不了力的日誌，前饋的數字不可信：先放慢重錄，不同時叫人改參數（決策 208）
+  // 馬達已經出不了力的日誌，前饋的數字不可信：先放慢重錄，不同時叫人改參數（決策 209）
   if (issues.some((i) => i.key === 'physical')) for (let i = issues.length - 1; i >= 0; i--) if ((GAIN_KEYS as readonly string[]).includes(issues[i].key)) issues.splice(i, 1)
 
   // ---------- 看不出來的參數 ----------
-  // 沒被點名的參數，要有證據說它「差不多對」才算對；證據不夠就列出來，不能說已經達標（決策 208）
+  // 沒被點名的參數，要有證據說它「差不多對」才算對；證據不夠就列出來，不能說已經達標（決策 209）
   const unknown: Diagnosis['unknown'] = []
   if (maybeOsc) unknown.push(...GAIN_KEYS.filter((k) => !issues.some((i) => i.key === k)), 'kP')
   else if (physical || issues.some((i) => i.key === 'oscillation' || i.key === 'physical')) {
@@ -1311,7 +1311,7 @@ export function oscillationBehindRefusal(log: AlignedLog, gains: Slot0Gains, mec
   if (osc.share < SPARSE_OSC) return null
   const issue = oscillationIssue(osc, gains, 0.5, unitFmt(mech))
   if (isDerivativeNoise(osc, gains)) return gains.kD === 0 ? issue : { ...issue, summary: t('資料檢查沒過，但主因看起來是 kD 放大了雜訊：電壓一直抖、位置沒動。先把 kD 降下來再重錄。', 'Data checks failed, but the main cause looks like kD amplifying noise: voltage keeps jittering while the position stays still. Lower kD first, then re-record.') }
-  // 動作太快、出力頂到限制時電壓也會來回。抖得不夠久就分不出來（沒有回授欄位時標準更嚴），不能直接叫人降 kP（決策 211）
+  // 動作太快、出力頂到限制時電壓也會來回。抖得不夠久就分不出來（沒有回授欄位時標準更嚴），不能直接叫人降 kP（決策 212）
   if (osc.share < (log.cols.closedLoopOutput ? 0.25 : 0.5))
     return { ...issue, ...UNSURE_OSC() }
   return {

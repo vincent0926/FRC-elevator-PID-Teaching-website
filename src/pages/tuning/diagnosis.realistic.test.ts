@@ -93,20 +93,20 @@ describe('更像真機的日誌', () => {
     }
   })
 
-  it('資料乾淨、參數都對 → 沒有問題，也沒有看不出來的參數（決策 208）', () => {
+  it('資料乾淨、參數都對 → 沒有問題，也沒有看不出來的參數（決策 209）', () => {
     const d = run(logOf())
     expect(d.primary).toBeNull()
     expect(d.unknown).toEqual([])
   })
 
-  it('50 Hz 迴圈的延遲會蓋掉摩擦 → kS 列在看不出來，不能算達標（決策 208）', () => {
+  it('50 Hz 迴圈的延遲會蓋掉摩擦 → kS 列在看不出來，不能算達標（決策 209）', () => {
     const g = { ...good, kP: (0.4 * (ff.kA + ff.kV * 0.02)) / 0.02 ** 2 }
     const d = run(logOf(g, 0.02), g, 0.02)
     expect(d.primary).toBeNull()
     expect(d.unknown).toContain('kS')
   })
 
-  it('每個前饋參數設錯：不是點名它，就是列在看不出來，不會當成沒事（決策 208）', () => {
+  it('每個前饋參數設錯：不是點名它，就是列在看不出來，不會當成沒事（決策 209）', () => {
     const missed: string[] = []
     for (const T of [0.001, 0.02])
       for (const [k, bad] of [['kS', 0], ['kG', ff.kG * 0.6], ['kV', ff.kV * 0.8], ['kA', 0]] as const) {
@@ -122,7 +122,7 @@ describe('更像真機的日誌', () => {
     expect(missed).toEqual([])
   })
 
-  it('資料檢查沒過、電壓只有一部分時間來回 → 先叫人放慢，不叫人降 kP（決策 211）', () => {
+  it('資料檢查沒過、電壓只有一部分時間來回 → 先叫人放慢，不叫人降 kP（決策 212）', () => {
     const log = logOf()
     // 只有前兩成的時間在抖（像動作太快頂到上下限），後面正常
     const until = log.t[0] + 0.2 * (log.t[log.t.length - 1] - log.t[0])
@@ -138,7 +138,7 @@ describe('更像真機的日誌', () => {
     expect(p?.summary).toContain('先把 Motion Magic 放慢')
   })
 
-  it('50 Hz 的 kP、kD 建議有上限；到上限還衝過頭就叫人放慢，不會一直加（決策 213）', () => {
+  it('50 Hz 的 kP、kD 建議有上限；到上限還衝過頭就叫人放慢，不會一直加（決策 214）', () => {
     const T = 0.02
     const kDMax = (0.35 * ff.kA) / T
     for (const kD of [0, 0.5 * kDMax, kDMax]) {
