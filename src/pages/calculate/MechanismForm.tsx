@@ -106,14 +106,14 @@ export function MechanismForm({ m, onChange, voltsPerCm, onVoltsPerCm }: Props) 
           <tbody>
             {m.stages.map((s, i) => (
               <tr key={i}>
-                <td>{i + 1}</td>
+                <td className="stage-idx">{i + 1}</td>
                 <td>
                   <NumberField hideLabel label={t(`第 ${i + 1} 級質量`, `Stage ${i + 1} mass`)} value={s.mass} onChange={(v) => setStage(i, { mass: v })} unit="kg" min={0} />
                 </td>
                 <td>
                   <NumberField hideLabel label={t(`第 ${i + 1} 級速度比`, `Stage ${i + 1} speed ratio`)} value={s.speedRatio} onChange={(v) => setStage(i, { speedRatio: v })} unit="×" min={0.01} />
                 </td>
-                <td>
+                <td className="stage-act">
                   {m.stages.length > 1 && (
                     <button type="button" className="btn small" aria-label={t(`刪除第 ${i + 1} 級`, `Delete stage ${i + 1}`)} onClick={() => set('stages', m.stages.filter((_, j) => j !== i))}>
                       {t('刪除', 'Delete')}

@@ -50,7 +50,7 @@ export function MechFields({ mech, setM }: { mech: FlywheelMechanism; setM: (p: 
             </select>
           </span>
         </label>
-        <label className="f">
+        <label className="f f-wide">
           {t('球的另一邊', 'Other side of the ball')}
           <span className="inp">
             <select value={mech.back} onChange={(e) => setM({ back: e.target.value === 'rollers' ? 'rollers' : 'hood' })} aria-label={t('球的另一邊', 'Other side of the ball')}>

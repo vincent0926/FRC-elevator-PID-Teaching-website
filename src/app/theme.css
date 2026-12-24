@@ -293,6 +293,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4) }
 .fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: 500; color: var(--ink-2); min-width: 0 }
+label.f.f-wide { grid-column: 1 / -1 }
 .inp { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); min-width: 0; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease }
 .inp:hover { border-color: var(--steel) }
 .inp:focus-within { border-color: var(--blue); background: var(--panel); box-shadow: var(--ring) }
@@ -301,9 +302,15 @@ label.f { display: flex; flex-direction: column; gap: var(--sp-1); font-size: va
 .inp select { padding-right: 32px }
 .inp select option { background: var(--panel); color: var(--ink) }
 .inp em { font-style: normal; color: var(--ink-3); font-size: var(--fs-xs); padding-right: var(--sp-3); white-space: nowrap }
-.stages { width: 100%; border-collapse: collapse; font-size: 13px }
-.stages th { text-align: left; font-weight: 500; color: var(--ink-3); padding: 4px 6px 4px 0 }
-.stages td { padding: 3px 8px 3px 0 }
+.stages { width: 100%; border-collapse: collapse; font-size: var(--fs-sm) }
+.stages th { text-align: left; font-weight: 500; color: var(--ink-3); padding: var(--sp-1) var(--sp-2) var(--sp-1) 0 }
+.stages td { padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; vertical-align: middle }
+.stages .stage-idx { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-2) }
+.stages .stage-act, .stages th:last-child { width: 1%; padding-right: 0; white-space: nowrap }
+.stages .btn, .fa-fixes .btn, .tune-head > .btn { white-space: nowrap }
+@media (max-width: 560px) {
+  .fields > label.f:has(select) { grid-column: 1 / -1 }
+}
 .check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink-2) }
 
 /* 參數卡 */

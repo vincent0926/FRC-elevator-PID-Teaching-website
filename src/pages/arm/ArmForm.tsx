@@ -48,7 +48,7 @@ export function ArmForm({ m, onChange, voltsPerDeg, onVoltsPerDeg }: { m: ArmMec
         <h2 className="h3">{t('傳動', 'Drivetrain')}</h2>
         <div className="fields">
           <NumberField label={t('齒比（馬達圈數 : 手臂 1 圈）', 'Gear ratio (motor turns : 1 arm turn)')} value={m.gearRatio} onChange={(v) => set('gearRatio', v)} unit=": 1" min={0.01} hint={t('包含齒輪箱和鏈條、皮帶的減速，全部乘起來', 'Include the gearbox and any chain or belt reduction, all multiplied together')} />
-          <label className="f">
+          <label className="f f-wide">
             {t('角度感測器', 'Angle sensor')}
             <span className="inp">
               <select value={m.encoder} onChange={(e) => set('encoder', e.target.value as ArmMechanism['encoder'])}>
