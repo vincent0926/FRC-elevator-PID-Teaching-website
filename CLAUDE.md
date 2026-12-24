@@ -3,7 +3,7 @@
 FRC 9427 的電梯與單關節手臂前饋與 PID 學習網站，另有射球飛輪的速度控制模擬（進站先選機構）。目標是讓隊員**搞懂**前饋和 PID，最後能自己把電梯調好，不是抄數字。
 完整計畫書在 Google 文件；已定案的設計決策在 `docs/decisions.md`，改架構前先讀。
 
-> 只想改介面外觀、版面的 AI 先讀 `docs/ui-handoff.md`（哪裡改、哪些規則不能破、怎麼驗證）。
+> 只想改介面外觀、版面的 AI 先讀 `docs/ui-handoff.md`（哪裡改、哪些規則不能破、怎麼驗證）。入口是根目錄的 `AGENTS.md`、`GEMINI.md`。
 
 ## 指令
 
@@ -13,6 +13,7 @@ npm run dev        # 開發伺服器
 npm test           # Vitest 單元測試（core/ 必須有測試）
 npm run typecheck  # tsc
 npm run build      # 輸出到 dist/，GitHub Actions 自動部署到 Pages
+npm run ui:check   # 測試、lint、建置，再用瀏覽器看 150 個畫面（破版、頁面錯誤），截圖在 ui-shots/
 ```
 
 ## 結構
