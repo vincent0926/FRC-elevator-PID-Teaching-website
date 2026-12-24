@@ -937,9 +937,18 @@ details[open] > :not(summary) { animation: drop-in .22s ease-out both }
 .fw-mech-edit { flex-basis: 100% }
 .fw-mech-edit > summary { cursor: pointer; font-size: 13px; color: var(--blue) }
 .fw-mech-edit[open] > summary { margin-bottom: 10px }
-.fw-preset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px }
-.fw-need { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2) }
-.fw-need b { font-size: 18px; color: var(--ink) }
+.fw-preset { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); align-items: baseline; margin-top: var(--sp-2) }
+.fw-preset .btn { white-space: nowrap }
+@media (max-width: 560px) { .fw-preset { grid-template-columns: minmax(0, 1fr) } .fw-preset .btn { justify-self: start } }
+.fw-verdict { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-4); border-radius: var(--radius-sm); border: 1px solid transparent; font-variant-numeric: tabular-nums }
+.fw-verdict.is-hit { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 28%, transparent) }
+.fw-verdict.is-miss { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 28%, transparent) }
+.fw-verdict-main { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+.fw-verdict-badge { font-size: var(--fs-lg) }
+.fw-verdict.is-hit .fw-verdict-badge { color: var(--green) }
+.fw-verdict.is-miss .fw-verdict-badge { color: var(--red) }
+.fw-need { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); color: var(--ink-2) }
+.fw-need b { font-size: var(--fs-lg); color: var(--ink); font-variant-numeric: tabular-nums }
 .fv-goal { stroke: var(--violet); stroke-width: 4; stroke-linecap: round }
 .fv-goal-post { stroke: var(--violet); stroke-width: 2; opacity: .6 }
 .fv-hit { fill: var(--green); stroke: var(--panel); stroke-width: 1 }
