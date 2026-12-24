@@ -314,13 +314,20 @@ label.f.f-wide { grid-column: 1 / -1 }
 .check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink-2) }
 
 /* 參數卡 */
-.card-param { position: sticky; top: 20px }
-.readout { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: baseline; font-variant-numeric: tabular-nums; margin: 0 }
-.readout dt { font-weight: 600 }
-.readout dd { margin: 0; text-align: right; font-size: 21px; font-weight: 600; letter-spacing: -.01em }
+.card-param { position: sticky; top: var(--sp-5) }
+.readout { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; column-gap: var(--sp-2); font-variant-numeric: tabular-nums; margin: 0 }
+.readout-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line-2) }
+.readout-row:first-child { padding-top: 0 }
+.readout-row:last-child { border-bottom: 0; padding-bottom: 0 }
+.readout dt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-weight: 600 }
+.readout dt .src-mini { margin-left: 0; vertical-align: 0 }
+.readout dd { margin: 0; text-align: right; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.01em }
+.readout dd.text-val { font-size: var(--fs-md); color: var(--amber) }
 .readout .u, .readout .rot { font-weight: 400; letter-spacing: 0 }
-.readout .u { color: var(--ink-3); font-size: 12px; min-width: 64px; text-align: left }
-.readout .rot { grid-column: 2 / 4; text-align: right; color: var(--ink-3); font-size: 12px; margin: -2px 0 8px }
+.readout .u { color: var(--ink-3); font-size: var(--fs-xs); text-align: left; white-space: nowrap }
+.readout .rot { grid-column: 1 / -1; text-align: left; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.45; margin-top: 2px }
+:root[data-palette="tech"] .readout .rot, :root[data-palette="tech"] .readout .text-val { font-family: var(--font) }
+.card-param .fw-derived, .card-param .arm-derived { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line-2) }
 .warn, .ok, .note { border-radius: var(--radius-sm); padding: 9px 12px; font-size: 13px; margin-top: 10px; border: 1px solid transparent }
 .warn { background: var(--red-soft); color: var(--red); border-color: color-mix(in srgb, var(--red) 22%, transparent) }
 .ok { background: var(--green-soft); color: var(--green); border-color: color-mix(in srgb, var(--green) 22%, transparent) }

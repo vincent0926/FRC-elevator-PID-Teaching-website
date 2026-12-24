@@ -39,12 +39,12 @@ export function ParamCard({ ps, notes, tags }: { ps: ParameterSet; notes?: Parti
       </h2>
       <dl className="readout">
         {rows.map(([k, v, u, rot]) => (
-          <div key={k} style={{ display: 'contents' }}>
+          <div key={k} className="readout-row">
             <dt>
-              {k}
+              <span>{k}</span>
               {tags?.[k]}
             </dt>
-            <dd>
+            <dd className="val">
               <FlashValue value={v} />
             </dd>
             <dd className="u">{u}</dd>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
+import { FlashValue } from '../../components/FlashValue'
 import { NumberField } from '../../components/NumberField'
 import {
   computeFlywheelFeedforward,
@@ -105,13 +106,13 @@ function CustomCalc() {
   // 反推：要進目標 → 要幾 rps
   const needW = wheelForGoal(exitRadius(mech), plan)
   const spinUp = useMemo(() => fastestSpinUp(mech, plan.target, knobs.statorLimit), [mech, plan.target, knobs.statorLimit])
-  const rows: { name: string; value: string; unit: string; src: string; note: string }[] = [
-    { name: 'kS', value: t('要量', 'measure'), unit: 'V', src: t('量', 'Measured'), note: t('公式算不出摩擦。慢慢加電壓，飛輪剛好開始轉的電壓就是 kS', 'Friction can’t be calculated. Slowly raise the voltage; the voltage where the flywheel just starts turning is kS') },
-    { name: 'kV', value: f(ff.kV * TAU, 4), unit: 'V/rps', src: t('算', 'Calculated'), note: t('12 V ÷ 最高轉速', '12 V ÷ top speed') },
-    { name: 'kA', value: f(ff.kA * TAU, 4), unit: 'V/(rps/s)', src: t('算', 'Calculated'), note: t('跟轉動慣量成正比；只在有加速度限制時用到', 'Proportional to the moment of inertia; only used with an acceleration limit') },
-    { name: 'kP', value: f(START_KP * TAU, 2), unit: 'V/rps', src: t('調', 'Tuned'), note: t('起始值，不是算出來的，到 3F 調', 'A starting value, not calculated; tune it in 3F') },
-    { name: 'kI', value: '0', unit: 'V/rot', src: t('調', 'Tuned'), note: t('飛輪通常不用，起步時會衝過頭', 'Usually unused on flywheels; it overshoots on spin-up') },
-    { name: 'kD', value: '0', unit: 'V/(rps/s)', src: t('調', 'Tuned'), note: t('飛輪幾乎不用', 'Almost never used on flywheels') },
+  const rows: { name: string; value: string; textVal?: boolean; unit: string; src: string; kind: 'measure' | 'calc' | 'tune'; note: string }[] = [
+    { name: 'kS', value: t('要量', 'measure'), textVal: true, unit: 'V', src: t('量', 'Measured'), kind: 'measure', note: t('公式算不出摩擦。慢慢加電壓，飛輪剛好開始轉的電壓就是 kS', 'Friction can’t be calculated. Slowly raise the voltage; the voltage where the flywheel just starts turning is kS') },
+    { name: 'kV', value: f(ff.kV * TAU, 4), unit: 'V/rps', src: t('算', 'Calculated'), kind: 'calc', note: t('12 V ÷ 最高轉速', '12 V ÷ top speed') },
+    { name: 'kA', value: f(ff.kA * TAU, 4), unit: 'V/(rps/s)', src: t('算', 'Calculated'), kind: 'calc', note: t('跟轉動慣量成正比；只在有加速度限制時用到', 'Proportional to the moment of inertia; only used with an acceleration limit') },
+    { name: 'kP', value: f(START_KP * TAU, 2), unit: 'V/rps', src: t('調', 'Tuned'), kind: 'tune', note: t('起始值，不是算出來的，到 3F 調', 'A starting value, not calculated; tune it in 3F') },
+    { name: 'kI', value: '0', unit: 'V/rot', src: t('調', 'Tuned'), kind: 'tune', note: t('飛輪通常不用，起步時會衝過頭', 'Usually unused on flywheels; it overshoots on spin-up') },
+    { name: 'kD', value: '0', unit: 'V/(rps/s)', src: t('調', 'Tuned'), kind: 'tune', note: t('飛輪幾乎不用', 'Almost never used on flywheels') },
   ]
 
   return (
@@ -206,33 +207,23 @@ function CustomCalc() {
         </div>
 
         <aside className="panel card-param" aria-live="polite">
-          <h2>{MOTOR_SPECS[mech.motor].ftc ? t('前饋與回授參數（rps）', 'Feedforward and feedback gains (rps)') : t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}</h2>
-          <div className="scroll-x">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>{t('參數', 'Gain')}</th>
-                  <th className="num">{t('數值', 'Value')}</th>
-                  <th>{t('怎麼來', 'Source')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.name}>
-                    <td>
-                      <b>{r.name}</b>
-                      <div className="small muted">{r.note}</div>
-                    </td>
-                    <td className="num">
-                      {r.value}
-                      <div className="small muted">{r.unit}</div>
-                    </td>
-                    <td>{r.src}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <h2>
+            {MOTOR_SPECS[mech.motor].ftc ? t('前饋與回授參數（rps）', 'Feedforward and feedback gains (rps)') : t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}{' '}
+            <span className="chip">{t('理論值', 'Theory')}</span>
+          </h2>
+          <dl className="readout">
+            {rows.map((r) => (
+              <div key={r.name} className="readout-row">
+                <dt>
+                  <span>{r.name}</span>
+                  <span className={'src-mini src-' + r.kind}>{r.src}</span>
+                </dt>
+                <dd className={r.textVal ? 'val text-val' : 'val'}>{r.textVal ? r.value : <FlashValue value={r.value} />}</dd>
+                <dd className="u">{r.unit}</dd>
+                <dd className="rot">{r.note}</dd>
+              </div>
+            ))}
+          </dl>
           <dl className="fw-derived">
             <dt>{t('轉動慣量 J', 'Moment of inertia J')}</dt>
             <dd>{(ff.J * 1e4).toFixed(2)} kg·cm²</dd>
