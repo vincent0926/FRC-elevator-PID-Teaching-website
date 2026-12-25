@@ -61,7 +61,8 @@ export function StepBar({ report, prefix }: { report: ReportState; prefix: strin
         {STEPS.map((label, i) => (
           <li key={label} className={i === current ? 'cur' : undefined} aria-current={i === current ? 'step' : undefined}>
             <button type="button" className="step-btn" onClick={() => go(i)}>
-              {i} {label}
+              <span className="step-num">{i}</span>
+              <span>{label}</span>
             </button>
           </li>
         ))}

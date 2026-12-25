@@ -160,7 +160,7 @@ export function FlywheelTuningPage() {
                 <input
                   type="file"
                   accept=".wpilog"
-                  hidden
+                  className="sr-only"
                   disabled={busy}
                   onChange={(e) => {
                     const f = e.target.files?.[0]

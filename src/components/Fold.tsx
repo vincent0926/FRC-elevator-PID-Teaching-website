@@ -8,7 +8,7 @@ export function Fold({ title, summary, open, style, id, children }: { title: Rea
         <b>{title}</b>
         <span className="small muted">{summary}</span>
       </summary>
-      <div style={{ marginTop: 12 }}>{children}</div>
+      <div className="fold-body">{children}</div>
     </details>
   )
 }
