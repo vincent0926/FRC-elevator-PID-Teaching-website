@@ -235,8 +235,9 @@ a { color: var(--blue); text-underline-offset: 3px; text-decoration-thickness: 1
 /* 主內容 */
 main { padding: var(--sp-8) clamp(var(--sp-4), 4vw, var(--sp-12)) 64px; max-width: 1200px; width: 100%; min-width: 0 }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-6); padding-bottom: var(--sp-5); border-bottom: 1px solid var(--line-2) }
+.head > :first-child { flex: 1 1 420px; min-width: 0 }
 h1 { font-size: var(--fs-2xl); line-height: 1.28; margin: 0; font-weight: 700; letter-spacing: -.005em }
-.lead { color: var(--ink-2); margin: var(--sp-2) 0 0; max-width: 64ch }
+.lead { color: var(--ink-2); margin: var(--sp-2) 0 0; max-width: 50em; text-wrap: pretty }
 h2 { font-size: var(--fs-lg); margin: 0 0 var(--sp-3); font-weight: 600; letter-spacing: .005em }
 h3, h2.h3 { font-size: var(--fs-md); margin: 0 0 var(--sp-2); font-weight: 600 }
 p { margin: 0 0 var(--sp-2) }
