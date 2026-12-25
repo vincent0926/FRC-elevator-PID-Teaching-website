@@ -212,25 +212,29 @@ export function TuningWorkspace<P>(props: TuningWorkspaceProps<P>) {
               if (f && !busy) void open(f, f.name)
             }}
           >
-            <b>{props.dropLabel}</b>
-            <br />
-            <span className="muted">{t('或', 'or')}</span>{' '}
-            <label className="btn" style={{ marginTop: 6 }}>
-              {t('選擇檔案', 'Choose a file')}
-              <input
-                type="file"
-                accept=".wpilog"
-                hidden
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  e.target.value = ''
-                  if (f) void open(f, f.name)
-                }}
-              />
-            </label>
-            <br />
-            <span className="muted small">{props.dropNote}</span>
+            <svg className="drop-icon" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+              <path d="M8 25v6a3 3 0 0 0 3 3h18a3 3 0 0 0 3-3v-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path d="M20 7v17m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <b className="drop-title">{props.dropLabel}</b>
+            <div className="drop-act">
+              <span className="muted small">{t('或', 'or')}</span>
+              <label className={!file ? 'btn primary' : 'btn'}>
+                {t('選擇檔案', 'Choose a file')}
+                <input
+                  type="file"
+                  accept=".wpilog"
+                  hidden
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f) void open(f, f.name)
+                  }}
+                />
+              </label>
+            </div>
+            <span className="muted small drop-note">{props.dropNote}</span>
             {busy && (
               <>
                 <div className="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
@@ -332,7 +336,7 @@ export function TuningWorkspace<P>(props: TuningWorkspaceProps<P>) {
             </details>
           )}
 
-          <div className="panel">
+          <div className="panel panel-sub">
             <h2>{t('沒有日誌？', 'No log?')}</h2>
             <p className="small">{props.sampleNote}</p>
             <div className="row">

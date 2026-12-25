@@ -25,7 +25,7 @@ export function QuickStart() {
         <button className="btn primary" type="button" onClick={() => go('calc')}>
           {t('開始：1F 計算參數', 'Start: 1F Calculate gains')}
         </button>
-        <button className="btn" type="button" onClick={() => go('lessons')}>
+        <button className="btn btn-quiet" type="button" onClick={() => go('lessons')}>
           {t('想先學原理：教學關卡', 'Learn the theory first: Lessons')}
         </button>
       </div>

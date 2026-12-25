@@ -49,7 +49,7 @@ export function ArmHomePage() {
             )}
           </ol>
           <div className="row">
-            <button className="btn primary" type="button" onClick={() => go('calc')}>
+            <button className="btn" type="button" onClick={() => go('calc')}>
               {t('1F 計算參數', '1F Calculate gains')}
             </button>
             <button className="btn" type="button" onClick={() => go('lessons')}>
@@ -63,7 +63,7 @@ export function ArmHomePage() {
             </button>
           </div>
         </div>
-        <div className="panel">
+        <div className="panel panel-sub">
           <h2>{t('手臂跟電梯差在哪', 'How an arm differs from an elevator')}</h2>
           <div className="scroll-x">
             <table className="tbl">

@@ -148,25 +148,29 @@ export function FlywheelTuningPage() {
               if (f && !busy) void open(f)
             }}
           >
-            <b>{t('把飛輪的 .wpilog 拖到這裡', 'Drop the flywheel’s .wpilog here')}</b>
-            <br />
-            <span className="muted">{t('或', 'or')}</span>{' '}
-            <label className="btn" style={{ marginTop: 6 }}>
-              {t('選擇檔案', 'Choose a file')}
-              <input
-                type="file"
-                accept=".wpilog"
-                hidden
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  e.target.value = ''
-                  if (f) void open(f)
-                }}
-              />
-            </label>
-            <br />
-            <span className="muted small">{t('檔案只在這台電腦的瀏覽器裡解析，不會上傳。要錄哪些欄位、什麼動作，看 4F 單元一。', 'The file is parsed only in this browser and never uploaded. See 4F unit 1 for which fields and what motion to record.')}</span>
+            <svg className="drop-icon" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+              <path d="M8 25v6a3 3 0 0 0 3 3h18a3 3 0 0 0 3-3v-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path d="M20 7v17m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <b className="drop-title">{t('把飛輪的 .wpilog 拖到這裡', 'Drop the flywheel’s .wpilog here')}</b>
+            <div className="drop-act">
+              <span className="muted small">{t('或', 'or')}</span>
+              <label className={!file && !data ? 'btn primary' : 'btn'}>
+                {t('選擇檔案', 'Choose a file')}
+                <input
+                  type="file"
+                  accept=".wpilog"
+                  hidden
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f) void open(f)
+                  }}
+                />
+              </label>
+            </div>
+            <span className="muted small drop-note">{t('檔案只在這台電腦的瀏覽器裡解析，不會上傳。要錄哪些欄位、什麼動作，看 4F 單元一。', 'The file is parsed only in this browser and never uploaded. See 4F unit 1 for which fields and what motion to record.')}</span>
             {busy && (
               <>
                 <div className="progress" role="progressbar" aria-label={t('讀取進度', 'Reading progress')} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
@@ -296,7 +300,7 @@ export function FlywheelTuningPage() {
             </details>
           )}
 
-          <div className="panel">
+          <div className="panel panel-sub">
             <h2>{t('沒有日誌？', 'No log?')}</h2>
             <p className="small">{t('用模擬器產生一份飛輪日誌（50 Hz，兩種轉速各射幾發），拿來練習。資料是模擬的，不是實機。', 'Generate a flywheel log from the simulator (50 Hz, a few shots at each of two speeds) to practice with. The data is simulated, not from a robot.')}</p>
             <label className="f">
