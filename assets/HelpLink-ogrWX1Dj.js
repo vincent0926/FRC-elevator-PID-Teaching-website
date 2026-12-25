@@ -1,0 +1,1 @@
+import{b as e,n as t}from"./store-DWj0PSiI.js";import{u as n}from"./index-Ch_L2dCj.js";var r=e();function i({section:e,label:i=n(`怎麼用這一頁？`,`How do I use this page?`)}){let{openGuide:a}=t();return(0,r.jsx)(`button`,{className:`linkbtn help-link`,type:`button`,onClick:()=>a(e),children:i})}export{i as t};

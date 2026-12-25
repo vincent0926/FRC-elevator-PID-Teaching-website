@@ -1,0 +1,1 @@
+function e(e,t,n=9){if(!Number.isFinite(e))return`—`;let r=e.toFixed(t);return t>0&&e!==0&&Number(r)===0||r.length>n?e.toExponential(2):r}export{e as t};
