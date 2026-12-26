@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
+import { FlashValue } from '../../components/FlashValue'
 import { NumberField } from '../../components/NumberField'
 import {
   computeFlywheelFeedforward,
@@ -105,13 +106,13 @@ function CustomCalc() {
   // 反推：要進目標 → 要幾 rps
   const needW = wheelForGoal(exitRadius(mech), plan)
   const spinUp = useMemo(() => fastestSpinUp(mech, plan.target, knobs.statorLimit), [mech, plan.target, knobs.statorLimit])
-  const rows: { name: string; value: string; unit: string; src: string; note: string }[] = [
-    { name: 'kS', value: t('要量', 'measure'), unit: 'V', src: t('量', 'Measured'), note: t('公式算不出摩擦。慢慢加電壓，飛輪剛好開始轉的電壓就是 kS', 'Friction can’t be calculated. Slowly raise the voltage; the voltage where the flywheel just starts turning is kS') },
-    { name: 'kV', value: f(ff.kV * TAU, 4), unit: 'V/rps', src: t('算', 'Calculated'), note: t('12 V ÷ 最高轉速', '12 V ÷ top speed') },
-    { name: 'kA', value: f(ff.kA * TAU, 4), unit: 'V/(rps/s)', src: t('算', 'Calculated'), note: t('跟轉動慣量成正比；只在有加速度限制時用到', 'Proportional to the moment of inertia; only used with an acceleration limit') },
-    { name: 'kP', value: f(START_KP * TAU, 2), unit: 'V/rps', src: t('調', 'Tuned'), note: t('起始值，不是算出來的，到 3F 調', 'A starting value, not calculated; tune it in 3F') },
-    { name: 'kI', value: '0', unit: 'V/rot', src: t('調', 'Tuned'), note: t('飛輪通常不用，起步時會衝過頭', 'Usually unused on flywheels; it overshoots on spin-up') },
-    { name: 'kD', value: '0', unit: 'V/(rps/s)', src: t('調', 'Tuned'), note: t('飛輪幾乎不用', 'Almost never used on flywheels') },
+  const rows: { name: string; value: string; textVal?: boolean; unit: string; src: string; kind: 'measure' | 'calc' | 'tune'; note: string }[] = [
+    { name: 'kS', value: t('要量', 'measure'), textVal: true, unit: 'V', src: t('量', 'Measured'), kind: 'measure', note: t('公式算不出摩擦。慢慢加電壓，飛輪剛好開始轉的電壓就是 kS', 'Friction can’t be calculated. Slowly raise the voltage; the voltage where the flywheel just starts turning is kS') },
+    { name: 'kV', value: f(ff.kV * TAU, 4), unit: 'V/rps', src: t('算', 'Calculated'), kind: 'calc', note: t('12 V ÷ 最高轉速', '12 V ÷ top speed') },
+    { name: 'kA', value: f(ff.kA * TAU, 4), unit: 'V/(rps/s)', src: t('算', 'Calculated'), kind: 'calc', note: t('跟轉動慣量成正比；只在有加速度限制時用到', 'Proportional to the moment of inertia; only used with an acceleration limit') },
+    { name: 'kP', value: f(START_KP * TAU, 2), unit: 'V/rps', src: t('調', 'Tuned'), kind: 'tune', note: t('起始值，不是算出來的，到 3F 調', 'A starting value, not calculated; tune it in 3F') },
+    { name: 'kI', value: '0', unit: 'V/rot', src: t('調', 'Tuned'), kind: 'tune', note: t('飛輪通常不用，起步時會衝過頭', 'Usually unused on flywheels; it overshoots on spin-up') },
+    { name: 'kD', value: '0', unit: 'V/(rps/s)', src: t('調', 'Tuned'), kind: 'tune', note: t('飛輪幾乎不用', 'Almost never used on flywheels') },
   ]
 
   return (
@@ -137,102 +138,117 @@ function CustomCalc() {
 
           <div className="panel">
             <h2>{t('轉速 → 球速 → 進不進目標', 'Wheel speed → ball speed → does it go in?')}</h2>
-            <div className="fields">
-              <NumberField label={t('目標轉速', 'Target speed')} value={plan.target} display={1 / TAU} digits={1} onChange={(x) => setP({ target: x })} min={1} max={150} step={1} unit="rps" />
-              <BallFields plan={plan} setP={setP} />
-              <NumberField label={t('砲台角度', 'Turret angle')} value={turretDeg(plan.angle)} digits={0} onChange={(x) => setP({ angle: angleFromTurret(x) })} min={5} max={85} step={1} unit="°" hint={t('正上方 0°，往目標倒角度變大', 'Straight up is 0°, grows as it tips toward the target')} />
-            </div>
-            <div className="fields three" style={{ marginTop: 12 }}>
-              <GoalDistanceField plan={plan} setP={setP} hint={distanceHint(plan)} />
-              <NumberField label={t('目標高度', 'Target height')} value={plan.goalHeight} onChange={(x) => setP({ goalHeight: x })} min={0} max={5} step={0.05} unit="m" hint={t('0 = 地面', '0 = floor')} />
-              <NumberField label={t('開口寬度', 'Opening width')} value={plan.goalWidth} onChange={(x) => setP({ goalWidth: x })} min={0.05} max={3} step={0.05} unit="m" />
-            </div>
-            <GoalPresets plan={plan} setP={setP} />
-            <div style={{ marginTop: 12 }}>
-              <TurretFields plan={plan} setP={setP} angle={plan.angle} />
-            </div>
-            <dl className="fw-derived">
-              <dt>{t('輪緣速度', 'Wheel surface speed')}</dt>
-              <dd>{f(plan.target * mech.wheelRadius, 2)} m/s</dd>
-              <dt>{t('出口球速', 'Exit speed')}</dt>
-              <dd>
-                {mech.back === 'rollers'
-                  ? t(`${f(v, 2)} m/s（兩邊輪緣速度的平均）`, `${f(v, 2)} m/s (average of both wheel surface speeds)`)
-                  : t(`${f(v, 2)} m/s（輪緣的 ${EXIT_RATIO}）`, `${f(v, 2)} m/s (${EXIT_RATIO} × surface speed)`)}
-              </dd>
-              <dt>{t('最高點', 'Apex')}</dt>
-              <dd>{t(`離地 ${f(apexHeight(v, plan.angle, releaseHeight(plan)), 2)} m`, `${f(apexHeight(v, plan.angle, releaseHeight(plan)), 2)} m above the floor`)}</dd>
-              <dt>{t('落點', 'Landing')}</dt>
-              <dd>
-                {Number.isFinite(range) ? (
-                  <>
-                    {t(`${f(range, 2)} m（往下掉經過 ${f(plan.goalHeight, 2)} m 高的地方）`, `${f(range, 2)} m (where it falls through ${f(plan.goalHeight, 2)} m height)`)}
-                    <span className={hit ? 'pass' : 'fail'}>
-                      {' '}
+            <div className={'fw-verdict ' + (Number.isFinite(range) && hit ? 'is-hit' : 'is-miss')} role="status">
+              <div className="fw-verdict-main">
+                <b className="fw-verdict-badge">
+                  {Number.isFinite(range) ? (
+                    <>
+                      {hit ? '✓ ' : '✕ '}
                       {t(`${hit ? '進了' : '沒進'}，${miss >= 0 ? '遠' : '近'} ${f(Math.abs(miss) * 100, 0)} cm`, `${hit ? 'In' : 'Miss'}, ${f(Math.abs(miss) * 100, 0)} cm ${miss >= 0 ? 'long' : 'short'}`)}
-                    </span>
-                  </>
-                ) : (
-                  <span className="fail">{t(`打不到 ${f(plan.goalHeight, 2)} m 高`, `Can’t reach ${f(plan.goalHeight, 2)} m height`)}</span>
+                    </>
+                  ) : (
+                    <>
+                      {'✕ '}
+                      {t(`打不到 ${f(plan.goalHeight, 2)} m 高`, `Can’t reach ${f(plan.goalHeight, 2)} m height`)}
+                    </>
+                  )}
+                </b>
+                {Number.isFinite(range) && (
+                  <span className="small">
+                    {t('落點', 'Landing')} {t(`${f(range, 2)} m（往下掉經過 ${f(plan.goalHeight, 2)} m 高的地方）`, `${f(range, 2)} m (where it falls through ${f(plan.goalHeight, 2)} m height)`)}
+                  </span>
                 )}
-              </dd>
-              <dt>{t('一發大約掉', 'Drop per shot')}</dt>
-              <dd>
-                {f(dipFraction(mech, plan.ballMass) * 100, 1)}%{t('（', ' (')}{f((dipFraction(mech, plan.ballMass) * plan.target) / TAU, 1)} rps{t('）', ')')}
-              </dd>
-            </dl>
-            <div className="fw-need" style={{ marginTop: 12 }}>
-              {t('要進目標的轉速', 'Speed to hit the target')}
-              <b>{needW === null ? t('這個砲台角度射不進（目標太近或太高）', 'Doesn’t go in at this turret angle (target too close or too high)') : `${f(needW / TAU, 1)} rps`}</b>
-              {needW !== null && needW > ff.freeSpeed * 0.9 && <span className="small fail">{t('超過最高轉速的 90%，馬達轉不到：改齒比或砲台角度', 'Over 90% of top speed, the motor can’t get there: change the gear ratio or turret angle')}</span>}
-              {needW !== null && Math.abs(needW - plan.target) > 0.05 * TAU && (
-                <span>
-                  <button className="btn small" type="button" onClick={() => setP({ target: Math.round((needW / TAU) * 10) * (TAU / 10) })}>
-                    {t('設成目標轉速', 'Set as target speed')}
-                  </button>
-                </span>
-              )}
+              </div>
+              <div className="fw-need">
+                <span>{t('要進目標的轉速', 'Speed to hit the target')}</span>
+                <div className="row">
+                  <b>{needW === null ? t('這個砲台角度射不進（目標太近或太高）', 'Doesn’t go in at this turret angle (target too close or too high)') : `${f(needW / TAU, 1)} rps`}</b>
+                  {needW !== null && Math.abs(needW - plan.target) > 0.05 * TAU && (
+                    <button className="btn small" type="button" onClick={() => setP({ target: Math.round((needW / TAU) * 10) * (TAU / 10) })}>
+                      {t('設成目標轉速', 'Set as target speed')}
+                    </button>
+                  )}
+                </div>
+                {needW !== null && needW > ff.freeSpeed * 0.9 && <span className="small fail">{t('超過最高轉速的 90%，馬達轉不到：改齒比或砲台角度', 'Over 90% of top speed, the motor can’t get there: change the gear ratio or turret angle')}</span>}
+              </div>
             </div>
-            <p className="small muted" style={{ marginBottom: 0 }}>
-              {mech.back === 'rollers'
-                ? t('球速當成兩邊輪緣速度的平均（不打滑）', 'Ball speed is taken as the average of both wheel surface speeds (no slip)')
-                : t('球速當成輪緣速度的一半（單邊飛輪）', 'Ball speed is taken as half the wheel surface speed (single flywheel)')}
-              {t(
-                '、不計空氣阻力和球的旋轉，都是近似。實際的比例要上機射幾發量落點。',
-                ', ignoring air drag and ball spin; all approximations. Shoot a few on the real robot and measure where they land to get the real ratio.',
-              )}
-            </p>
+
+            <fieldset className="fs">
+              <h3 className="h3">{t('轉速與球', 'Speed and ball')}</h3>
+              <div className="fields three">
+                <NumberField label={t('目標轉速', 'Target speed')} value={plan.target} display={1 / TAU} digits={1} onChange={(x) => setP({ target: x })} min={1} max={150} step={1} unit="rps" />
+                <BallFields plan={plan} setP={setP} />
+              </div>
+            </fieldset>
+
+            <fieldset className="fs">
+              <h3 className="h3">{t('目標', 'Target')}</h3>
+              <div className="fields">
+                <GoalDistanceField plan={plan} setP={setP} hint={distanceHint(plan)} />
+                <NumberField label={t('目標高度', 'Target height')} value={plan.goalHeight} onChange={(x) => setP({ goalHeight: x })} min={0} max={5} step={0.05} unit="m" hint={t('0 = 地面', '0 = floor')} />
+                <NumberField label={t('開口寬度', 'Opening width')} value={plan.goalWidth} onChange={(x) => setP({ goalWidth: x })} min={0.05} max={3} step={0.05} unit="m" />
+              </div>
+              <GoalPresets plan={plan} setP={setP} />
+            </fieldset>
+
+            <fieldset className="fs">
+              <h3 className="h3">{t('砲台', 'Turret')}</h3>
+              <TurretFields
+                plan={plan}
+                setP={setP}
+                angle={plan.angle}
+                angleField={<NumberField label={t('砲台角度', 'Turret angle')} value={turretDeg(plan.angle)} digits={0} onChange={(x) => setP({ angle: angleFromTurret(x) })} min={5} max={85} step={1} unit="°" hint={t('正上方 0°，往目標倒角度變大', 'Straight up is 0°, grows as it tips toward the target')} />}
+              />
+            </fieldset>
+
+            <div className="fs">
+              <dl className="fw-derived" style={{ marginTop: 0 }}>
+                <dt>{t('輪緣速度', 'Wheel surface speed')}</dt>
+                <dd>{f(plan.target * mech.wheelRadius, 2)} m/s</dd>
+                <dt>{t('出口球速', 'Exit speed')}</dt>
+                <dd>
+                  {mech.back === 'rollers'
+                    ? t(`${f(v, 2)} m/s（兩邊輪緣速度的平均）`, `${f(v, 2)} m/s (average of both wheel surface speeds)`)
+                    : t(`${f(v, 2)} m/s（輪緣的 ${EXIT_RATIO}）`, `${f(v, 2)} m/s (${EXIT_RATIO} × surface speed)`)}
+                </dd>
+                <dt>{t('最高點', 'Apex')}</dt>
+                <dd>{t(`離地 ${f(apexHeight(v, plan.angle, releaseHeight(plan)), 2)} m`, `${f(apexHeight(v, plan.angle, releaseHeight(plan)), 2)} m above the floor`)}</dd>
+                <dt>{t('一發大約掉', 'Drop per shot')}</dt>
+                <dd>
+                  {f(dipFraction(mech, plan.ballMass) * 100, 1)}%{t('（', ' (')}{f((dipFraction(mech, plan.ballMass) * plan.target) / TAU, 1)} rps{t('）', ')')}
+                </dd>
+              </dl>
+              <p className="small muted" style={{ margin: '8px 0 0' }}>
+                {mech.back === 'rollers'
+                  ? t('球速當成兩邊輪緣速度的平均（不打滑）', 'Ball speed is taken as the average of both wheel surface speeds (no slip)')
+                  : t('球速當成輪緣速度的一半（單邊飛輪）', 'Ball speed is taken as half the wheel surface speed (single flywheel)')}
+                {t(
+                  '、不計空氣阻力和球的旋轉，都是近似。實際的比例要上機射幾發量落點。',
+                  ', ignoring air drag and ball spin; all approximations. Shoot a few on the real robot and measure where they land to get the real ratio.',
+                )}
+              </p>
+            </div>
           </div>
         </div>
 
         <aside className="panel card-param" aria-live="polite">
-          <h2>{MOTOR_SPECS[mech.motor].ftc ? t('前饋與回授參數（rps）', 'Feedforward and feedback gains (rps)') : t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}</h2>
-          <div className="scroll-x">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>{t('參數', 'Gain')}</th>
-                  <th className="num">{t('數值', 'Value')}</th>
-                  <th>{t('怎麼來', 'Source')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.name}>
-                    <td>
-                      <b>{r.name}</b>
-                      <div className="small muted">{r.note}</div>
-                    </td>
-                    <td className="num">
-                      {r.value}
-                      <div className="small muted">{r.unit}</div>
-                    </td>
-                    <td>{r.src}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <h2>
+            {MOTOR_SPECS[mech.motor].ftc ? t('前饋與回授參數（rps）', 'Feedforward and feedback gains (rps)') : t('Slot0 參數（Phoenix 6，rps）', 'Slot0 gains (Phoenix 6, rps)')}{' '}
+            <span className="chip">{t('理論值', 'Theory')}</span>
+          </h2>
+          <dl className="readout">
+            {rows.map((r) => (
+              <div key={r.name} className="readout-row">
+                <dt>
+                  <span>{r.name}</span>
+                  <span className={'src-mini src-' + r.kind}>{r.src}</span>
+                </dt>
+                <dd className={r.textVal ? 'val text-val' : 'val'}>{r.textVal ? r.value : <FlashValue value={r.value} />}</dd>
+                <dd className="u">{r.unit}</dd>
+                <dd className="rot">{r.note}</dd>
+              </div>
+            ))}
+          </dl>
           <dl className="fw-derived">
             <dt>{t('轉動慣量 J', 'Moment of inertia J')}</dt>
             <dd>{(ff.J * 1e4).toFixed(2)} kg·cm²</dd>

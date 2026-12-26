@@ -50,7 +50,7 @@ export function MechFields({ mech, setM }: { mech: FlywheelMechanism; setM: (p: 
             </select>
           </span>
         </label>
-        <label className="f">
+        <label className="f f-wide">
           {t('球的另一邊', 'Other side of the ball')}
           <span className="inp">
             <select value={mech.back} onChange={(e) => setM({ back: e.target.value === 'rollers' ? 'rollers' : 'hood' })} aria-label={t('球的另一邊', 'Other side of the ball')}>
@@ -200,13 +200,14 @@ export function distanceHint(plan: ShotPlan, moving = false) {
  * 砲台的位置：轉軸高度、轉軸到出射點，和目標距離從機器人哪裡量。
  * 給 angle 時顯示那個砲台角度下出射點的高度和離目標多遠。
  */
-export function TurretFields({ plan, setP, angle }: { plan: ShotPlan; setP: (p: Partial<ShotPlan>) => void; angle?: number }) {
+export function TurretFields({ plan, setP, angle, angleField }: { plan: ShotPlan; setP: (p: Partial<ShotPlan>) => void; angle?: number; angleField?: import('react').ReactNode }) {
   const from = plan.distanceFrom
   // 保險桿前緣在轉軸前面，填「轉軸在後面多少」比較直覺，存的時候變負的
   const behind = from === 'bumper'
   return (
     <>
-      <div className="fields three">
+      <div className={angleField ? 'fields' : 'fields three'}>
+        {angleField}
         <NumberField label={t('砲台轉軸高度', 'Turret pivot height')} value={plan.height} onChange={(x) => setP({ height: x })} min={0} max={2} step={0.01} unit="m" hint={t('砲台轉動的那根軸離地多高', 'How high the turret’s pivot axle is above the floor')} />
         <NumberField label={t('轉軸到出射點', 'Pivot to release point')} value={plan.barrel} onChange={(x) => setP({ barrel: Math.max(0, x) })} min={0} max={1} step={0.01} unit="m" hint={t('球離開輪子的地方離轉軸多遠；0 = 當成從轉軸出去', 'How far from the pivot the ball leaves the wheel; 0 = treat it as leaving from the pivot')} />
         <label className="f">

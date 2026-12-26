@@ -7,6 +7,7 @@ import { t } from '../core/lang'
 import { PALETTES, loadPalette, setPalette, type Palette } from './palette'
 import { FLYWHEEL_PAGES, visiblePage } from './pageTitle'
 import { SiteFooter } from './SiteFooter'
+import { LangToggle } from './LangToggle'
 import { useScrollFocus } from './useScrollFocus'
 
 /** 井道導覽：樓層由下往上，車廂（強調色，預設黃色）停在目前頁面。 */
@@ -150,13 +151,17 @@ export function Shell({ children }: { children: ReactNode }) {
             </a>
           )}
           <div className="track-mobile">
-            <span className="small muted">{t(`${trackName}調參工作站`, `${trackName} Tuning Station`)}</span>
-            <span className="row" style={{ gap: 6 }}>
+            <span className="track-title small muted">{t(`${trackName}調參工作站`, `${trackName} Tuning Station`)}</span>
+            <div className="track-tools">
               <PaletteSelect className="track-btn palette-select" />
+              <button className="track-btn" type="button" onClick={toggleTheme}>
+                {isDark(theme) ? t('淺色', 'Light') : t('深色', 'Dark')}
+              </button>
               <button className="track-btn" type="button" onClick={() => setTrack(null)}>
                 {t('換機構', 'Switch mechanism')}
               </button>
-            </span>
+              <LangToggle className="lang-inline" />
+            </div>
           </div>
           <ErrorBoundary resetKey={`${track}:${page}`}>{children}</ErrorBoundary>
           <SiteFooter track={track} page={page} />

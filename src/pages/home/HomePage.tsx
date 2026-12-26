@@ -32,11 +32,25 @@ export function HomePage() {
 
       <QuickStart />
 
-      <button className="path-card guide-card" type="button" onClick={() => go('guide')}>
-        <h2>{t('第一次來？先看使用說明', 'First time here? Read the guide')}</h2>
-      </button>
+      <div className="paths paths-three">
+        <button className="path-card" type="button" onClick={() => go('lessons')}>
+          <h2>{t('第一次調電梯', 'Tuning an elevator for the first time')}</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t(`教學關卡 ${lessonCount} / ${LESSONS.length}`, `Lessons ${lessonCount} / ${LESSONS.length}`)}
+          </p>
+        </button>
+        <button className="path-card" type="button" onClick={() => go('tune')}>
+          <h2>{t('已經有日誌了', 'Already have a log')}</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t(`上機前準備（單元零）${unit0Count} / ${UNIT0_ITEMS}`, `Prep before the robot (unit 0) ${unit0Count} / ${UNIT0_ITEMS}`)}
+          </p>
+        </button>
+        <button className="path-card guide-card" type="button" onClick={() => go('guide')}>
+          <h2>{t('第一次來？先看使用說明', 'First time here? Read the guide')}</h2>
+        </button>
+      </div>
 
-      <details className="unit">
+      <details className="unit unit-sub">
       <summary>
         <h2 style={{ margin: 0 }}>{t('完整的調參循環（8 步）', 'The full tuning loop (8 steps)')}</h2>
       </summary>
@@ -84,22 +98,7 @@ export function HomePage() {
       </div>
       </details>
 
-      <div className="paths">
-        <button className="path-card" type="button" onClick={() => go('lessons')}>
-          <h2>{t('第一次調電梯', 'Tuning an elevator for the first time')}</h2>
-          <p className="small muted" style={{ margin: 0 }}>
-            {t(`教學關卡 ${lessonCount} / ${LESSONS.length}`, `Lessons ${lessonCount} / ${LESSONS.length}`)}
-          </p>
-        </button>
-        <button className="path-card" type="button" onClick={() => go('tune')}>
-          <h2>{t('已經有日誌了', 'Already have a log')}</h2>
-          <p className="small muted" style={{ margin: 0 }}>
-            {t(`上機前準備（單元零）${unit0Count} / ${UNIT0_ITEMS}`, `Prep before the robot (unit 0) ${unit0Count} / ${UNIT0_ITEMS}`)}
-          </p>
-        </button>
-      </div>
-
-      <div className="panel" style={{ marginTop: 22 }}>
+      <div className="panel safety-panel">
         <h2>{t('這個網站不會做的事', 'What this site won’t do')}</h2>
         <p className="small" style={{ margin: 0 }}>
           {t(
