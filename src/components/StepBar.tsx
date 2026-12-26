@@ -26,7 +26,7 @@ function whyMissing(step: number, report: ReportState, seen: Seen): string {
   if (step === 2) {
     // 沒找到問題時沒有步驟 2，做完步驟 1 直接是步驟 3
     return seen.has(3)
-      ? t('這份日誌沒有找到要處理的問題（前饋和 PID 都沒有明顯問題），所以沒有步驟 2，直接看步驟 3。', 'No problem to fix was found in this log (feedforward and PID both look fine), so there is no step 2. Go straight to step 3.')
+      ? t('這份日誌沒有找到要處理的問題，所以沒有步驟 2，直接看步驟 3。', 'No problem to fix was found in this log, so there is no step 2. Go straight to step 3.')
       : t('步驟 2 要先在步驟 1 找出最優先的問題（選對，或打開專家模式）才會出現。', 'Step 2 appears once you’ve found the top-priority problem in step 1 (pick the right one, or turn on expert mode).')
   }
   // 步驟 3：有問題但不是改參數能解決的（沒有「套用」鈕）就不會有
